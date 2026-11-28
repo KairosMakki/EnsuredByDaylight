@@ -9,6 +9,9 @@ on:
 env:
   RAYLIB_REF: "5.5"
 
+permissions:
+  contents: write
+
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -179,3 +182,36 @@ jobs:
           name: ensured-by-daylight-macos
           path: dist/ensured-by-daylight
           if-no-files-found: error
+
+  release:
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+    - name: Download all build artifacts
+      uses: actions/download-artifact@v4
+      with:
+        path: artifacts
+
+    - name: Package artifacts for release
+      run: |
+        mkdir -p release
+
+        chmod +x artifacts/ensured-by-daylight-linux-x86_64/ensured-by-daylight
+        tar -czf release/ensured-by-daylight-linux-x86_64.tar.gz \
+          -C artifacts/ensured-by-daylight-linux-x86_64 ensured-by-daylight
+
+        cp artifacts/ensured-by-daylight-windows-x86_64/EnsuredByDaylight.exe \
+          release/EnsuredByDaylight-windows-x86_64.exe
+
+        chmod +x artifacts/ensured-by-daylight-macos/ensured-by-daylight
+        tar -czf release/ensured-by-daylight-macos.tar.gz \
+          -C artifacts/ensured-by-daylight-macos ensured-by-daylight
+
+    - name: Create GitHub Release
+      uses: softprops/action-gh-release@v2
+      with:
+        files: release/*
+        generate_release_notes: true
+        fail_on_unmatched_files: true
