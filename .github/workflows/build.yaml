@@ -101,7 +101,7 @@ jobs:
         https://github.com/raysan5/raylib.git raylib-src
 
         cmake -S raylib-src -B raylib-src/build \
-        -G "MinGW Makefiles" \
+        -G "MSYS Makefiles" \
         -DCMAKE_BUILD_TYPE=Release \
         -DBUILD_SHARED_LIBS=OFF \
         -DBUILD_EXAMPLES=OFF \

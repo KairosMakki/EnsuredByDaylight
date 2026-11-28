@@ -20,6 +20,9 @@
      Windows: gcc source/main.c -o ebd.exe -lraylib -lopengl32 -lgdi32 -lwinmm
    ===================================================================== */
 #include "raylib.h"
+static inline void DrawCircleGradientV(Vector2 center, float radius, Color inner, Color outer) {
+    DrawCircleGradient((int)center.x, (int)center.y, radius, inner, outer);
+}
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

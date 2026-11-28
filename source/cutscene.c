@@ -88,7 +88,7 @@ static void cutUpdate(float dt) {
 static void cutDraw(void) {
     int W_ = GetScreenWidth(), H_ = GetScreenHeight();
     ClearBackground(BLACK);
-    DrawCircleGradient(V(W_ / 2.f, H_ / 2.f), H_ * 0.7f, (Color){ 34, 24, 14, 255 }, (Color){ 0, 0, 0, 255 });
+    DrawCircleGradientV(V(W_ / 2.f, H_ / 2.f), H_ * 0.7f, (Color){ 34, 24, 14, 255 }, (Color){ 0, 0, 0, 255 });
     float y = cutY, total = 0;
     for (int i = 0; i < cutN; i++) {
         float h = 0; int fs = 20; Color col = (Color){ 220, 220, 230, 255 };
@@ -121,7 +121,7 @@ static void cutDraw(void) {
 
 static void drawEnd(void) {
     int W_ = GetScreenWidth(), H_ = GetScreenHeight(); ClearBackground((Color){ 255, 190, 90, 255 });
-    DrawCircleGradient(V(W_ / 2.f, H_ / 2.f), H_ * .8f, (Color){ 255, 255, 220, 255 }, (Color){ 255, 190, 90, 255 });
+    DrawCircleGradientV(V(W_ / 2.f, H_ / 2.f), H_ * .8f, (Color){ 255, 255, 220, 255 }, (Color){ 255, 190, 90, 255 });
     const char *l1 = fKeep ? (fPress ? "THE TRUTH GOES PUBLIC" : "QUIET DEAL") : (fPress ? "ASHES AND HEADLINES" : "SCORCHED EARTH");
     const char *ld = fKeep ? (fPress ? "The ledger is on the front page. Daylight's name is on the wrong side of the paper." : "Lt. Hale locks the copy in a safe. Nobody prosecutes a man who signs his own check.") : (fPress ? "The ledger burned, but the witness talked. The story is true, and nobody can prove it." : "Every page is gone. The fires stop, the sirens stop, and Daylight writes a new policy.");
     DrawText(l1, W_ / 2 - MeasureText(l1, 64) / 2, 130, 64, (Color){ 40, 30, 20, 255 }); DrawText(ld, W_ / 2 - MeasureText(ld, 22) / 2, 210, 22, (Color){ 60, 40, 20, 255 });

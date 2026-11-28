@@ -324,21 +324,21 @@ static void drawDark(void) {
     if (a > 0.01f) {
         DrawRectangle(0, 0, W_, H_, (Color){ 10, 14, 50, (unsigned char)(a * 255) });
         BeginMode2D(cam); BeginBlendMode(BLEND_ADDITIVE);
-        for (int i = 0; i < MAXCAR; i++) if (cars[i].on && !cars[i].wreck && cars[i].driver) { Vector2 f = vang(cars[i].ang); DrawCircleGradient(V(cars[i].p.x + f.x * 60, cars[i].p.y + f.y * 60), 70, (Color){ 120, 110, 60, (unsigned char)(a * 260) }, (Color){ 0, 0, 0, 0 }); }
-        for (int i = 0; i < nb; i++) if (bl[i].burning) DrawCircleGradient(V((bl[i].x + bl[i].w * .5f) * TILE, (bl[i].y + bl[i].h * .5f) * TILE), 130, (Color){ 140, 60, 10, (unsigned char)(a * 260) }, (Color){ 0, 0, 0, 0 });
+        for (int i = 0; i < MAXCAR; i++) if (cars[i].on && !cars[i].wreck && cars[i].driver) { Vector2 f = vang(cars[i].ang); DrawCircleGradientV(V(cars[i].p.x + f.x * 60, cars[i].p.y + f.y * 60), 70, (Color){ 120, 110, 60, (unsigned char)(a * 260) }, (Color){ 0, 0, 0, 0 }); }
+        for (int i = 0; i < nb; i++) if (bl[i].burning) DrawCircleGradientV(V((bl[i].x + bl[i].w * .5f) * TILE, (bl[i].y + bl[i].h * .5f) * TILE), 130, (Color){ 140, 60, 10, (unsigned char)(a * 260) }, (Color){ 0, 0, 0, 0 });
         { Vector2 a0 = GetScreenToWorld2D(V(0, 0), cam), a1 = GetScreenToWorld2D(V((float)W_, (float)H_), cam);
           int x0 = (int)clampf(floorf(a0.x / TILE) - 1, 0, MW - 1), x1 = (int)clampf(floorf(a1.x / TILE) + 1, 0, MW - 1);
           int y0 = (int)clampf(floorf(a0.y / TILE) - 1, 0, MH - 1), y1 = (int)clampf(floorf(a1.y / TILE) + 1, 0, MH - 1);
           for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (blackT <= 0 && rv[y][x] == 1 && rh[y][x] == 1)
-              DrawCircleGradient(V((x + .5f) * TILE, (y + .5f) * TILE), 120, (Color){ 255, 190, 110, (unsigned char)(a * 210) }, (Color){ 0, 0, 0, 0 }); }
-        if (heli.on) DrawCircleGradient(pl.p, 95, (Color){ 230, 230, 200, (unsigned char)(a * 230) }, (Color){ 0, 0, 0, 0 });
+              DrawCircleGradientV(V((x + .5f) * TILE, (y + .5f) * TILE), 120, (Color){ 255, 190, 110, (unsigned char)(a * 210) }, (Color){ 0, 0, 0, 0 }); }
+        if (heli.on) DrawCircleGradientV(pl.p, 95, (Color){ 230, 230, 200, (unsigned char)(a * 230) }, (Color){ 0, 0, 0, 0 });
         EndBlendMode(); EndMode2D();
     } else if (h < 8 || h > 17) { float dusk = clampf(1 - fabsf(sun) * 2.2f, 0, 1) * 0.16f; if (dusk > 0) DrawRectangle(0, 0, W_, H_, (Color){ 255, 120, 40, (unsigned char)(dusk * 255) }); }
 }
 static void drawTitle(uint32_t seed) {
     int W_ = GetScreenWidth(), H_ = GetScreenHeight(); ClearBackground((Color){ 14, 16, 26, 255 });
     float t = (float)GetTime(); for (int i = 0; i < 12; i++) DrawRectangle((int)(fmodf(i * 140.f + t * 12, (float)W_ + 140) - 140), H_ - 120 - (i * 37 % 160), 120, 400, (Color){ 28, 32, 48, 255 });
-    DrawCircleGradient(V(W_ / 2.f, H_ - 80.f), 360, (Color){ 255, 170, 60, 110 }, (Color){ 0, 0, 0, 0 });
+    DrawCircleGradientV(V(W_ / 2.f, H_ - 80.f), 360, (Color){ 255, 170, 60, 110 }, (Color){ 0, 0, 0, 0 });
     const char *a = "ENSURED"; const char *b = "BY DAYLIGHT"; DrawText(a, W_ / 2 - MeasureText(a, 96) / 2, 110, 96, (Color){ 245, 245, 250, 255 }); DrawText(b, W_ / 2 - MeasureText(b, 64) / 2, 200, 64, (Color){ 255, 200, 70, 255 });
     char buf[240]; snprintf(buf, sizeof buf, "The city of Tigrisidas. One city, one story."); DrawText(buf, W_ / 2 - MeasureText(buf, 20) / 2, 300, 20, (Color){ 170, 170, 190, 255 });
     char sbuf[96]; snprintf(sbuf, sizeof sbuf, "City seed: %u   (LEFT/RIGHT change, R random)", seed); DrawText(sbuf, W_ / 2 - MeasureText(sbuf, 18) / 2, 326, 18, (Color){ 150, 200, 255, 255 });
