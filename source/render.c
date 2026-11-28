@@ -20,10 +20,12 @@
    math_util.c (shade). */
 static void drawBike(const Car *c) {
     float deg = c->ang * RAD2DEG; Vector2 f = vang(c->ang), s = V(-f.y, f.x);
+    DrawCircleV(vadd(c->p, V(2, 2)), c->wid * .5f, (Color){ 0, 0, 0, 55 });
     DrawCircleV(vadd(c->p, vmul(f, c->len * .36f)), c->wid * .4f, (Color){ 0, 0, 0, 160 });
     DrawCircleV(vsub(c->p, vmul(f, c->len * .36f)), c->wid * .4f, (Color){ 0, 0, 0, 160 });
     DrawRectanglePro((Rectangle){ c->p.x + 2, c->p.y + 2, c->len * .78f, c->wid * .5f }, V(c->len * .39f, c->wid * .25f), deg, (Color){ 0, 0, 0, 70 });
     DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .78f, c->wid * .5f }, V(c->len * .39f, c->wid * .25f), deg, c->col);
+    { Vector2 hp = vsub(c->p, vmul(s, c->wid * .14f)); DrawRectanglePro((Rectangle){ hp.x, hp.y, c->len * .72f, c->wid * .14f }, V(c->len * .36f, c->wid * .07f), deg, ColorAlpha(shade(c->col, 55), 140)); }
     if (c->wreck) { DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .5f, c->wid * .4f }, V(c->len * .25f, c->wid * .2f), deg, (Color){ 15, 15, 15, 255 }); return; }
     DrawCircleV(vadd(c->p, vmul(f, c->len * .36f)), 3, (Color){ 20, 20, 20, 255 });
     DrawCircleV(vsub(c->p, vmul(f, c->len * .36f)), 3, (Color){ 20, 20, 20, 255 });
@@ -33,14 +35,26 @@ static void drawBike(const Car *c) {
 }
 static void drawCar(const Car *c) {
     if (c->bike) { drawBike(c); return; }
-    float deg = c->ang * RAD2DEG; Vector2 f = vang(c->ang), s = V(-f.y, f.x), o = V(c->len / 2, c->wid / 2);
+    float deg = c->ang * RAD2DEG; Vector2 f = vang(c->ang), s = V(-f.y, f.x), o = V(c->len / 2, c->wid / 2); float na = nightAmt();
+    DrawEllipse((int)(c->p.x + 2), (int)(c->p.y + 2), c->len * .52f, c->wid * .46f, (Color){ 0, 0, 0, 65 });
     DrawRectanglePro((Rectangle){ c->p.x + 3, c->p.y + 3, c->len, c->wid }, o, deg, (Color){ 0, 0, 0, 80 });
     DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len, c->wid }, o, deg, c->col);
+    /* body gradient: brighter crown, darker rocker panel, so the flat rect reads as a rounded shell */
+    DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .94f, c->wid * .3f }, V(c->len * .47f, c->wid * .62f), deg, ColorAlpha(shade(c->col, 50), 130));
+    DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .94f, c->wid * .16f }, V(c->len * .47f, c->wid * -.42f), deg, ColorAlpha(shade(c->col, -55), 110));
     if (c->wreck) { DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .6f, c->wid * .6f }, V(c->len * .3f, c->wid * .3f), deg, (Color){ 15, 15, 15, 255 }); return; }
     Color glass = { 30, 40, 55, 255 };
     DrawRectanglePro((Rectangle){ c->p.x - f.x * 2, c->p.y - f.y * 2, c->len * .42f, c->wid * .78f }, V(c->len * .21f, c->wid * .39f), deg, shade(c->col, -45));
     DrawRectanglePro((Rectangle){ c->p.x + f.x * c->len * .2f, c->p.y + f.y * c->len * .2f, c->len * .1f, c->wid * .72f }, V(c->len * .05f, c->wid * .36f), deg, glass);
-    for (int k = -1; k <= 1; k += 2) { DrawCircleV(vadd(vadd(c->p, vmul(f, c->len / 2 - 1)), vmul(s, k * c->wid * .33f)), 2, (Color){ 255, 245, 190, 255 }); DrawCircleV(vadd(vsub(c->p, vmul(f, c->len / 2 - 1)), vmul(s, k * c->wid * .33f)), 1.6f, (Color){ 200, 30, 30, 255 }); }
+    DrawRectanglePro((Rectangle){ c->p.x - f.x * 1, c->p.y - f.y * 1, c->len * .14f, c->wid * .2f }, V(c->len * .24f, c->wid * .3f), deg, ColorAlpha(WHITE, 90));
+    /* wheels peeking out at the corners */
+    for (int k = -1; k <= 1; k += 2) for (int j = -1; j <= 1; j += 2) { Vector2 wp = vadd(vadd(c->p, vmul(f, j * c->len * .32f)), vmul(s, k * c->wid * .46f)); DrawRectanglePro((Rectangle){ wp.x, wp.y, c->len * .16f, c->wid * .13f }, V(c->len * .08f, c->wid * .065f), deg, (Color){ 18, 18, 20, 255 }); }
+    for (int k = -1; k <= 1; k += 2) {
+        Vector2 hpos = vadd(vadd(c->p, vmul(f, c->len / 2 - 1)), vmul(s, k * c->wid * .33f));
+        DrawCircleV(hpos, 2, (Color){ 255, 245, 190, 255 }); if (na > .1f) DrawCircleV(hpos, 5, ColorAlpha((Color){ 255, 240, 180, 255 }, na * 110));
+        Vector2 tpos = vadd(vsub(c->p, vmul(f, c->len / 2 - 1)), vmul(s, k * c->wid * .33f));
+        DrawCircleV(tpos, 1.6f, (Color){ 200, 30, 30, 255 }); if (na > .1f) DrawCircleV(tpos, 3.5f, ColorAlpha((Color){ 220, 30, 30, 255 }, na * 130));
+    }
     if (c->kind == 1) { bool a = sinf((float)GetTime() * 14) > 0; DrawRectanglePro((Rectangle){ c->p.x, c->p.y, 5, c->wid * .8f }, V(2.5f, c->wid * .4f), deg, (Color){ 20, 20, 25, 255 }); DrawCircleV(vadd(c->p, vmul(s, -4)), 3, a ? (Color){ 255, 40, 40, 255 } : (Color){ 90, 20, 20, 255 }); DrawCircleV(vadd(c->p, vmul(s, 4)), 3, a ? (Color){ 20, 20, 100, 255 } : (Color){ 60, 100, 255, 255 }); }
     if (c->model == 8) { Vector2 cc = vadd(c->p, vmul(f, c->len * .3f)); DrawRectanglePro((Rectangle){ cc.x, cc.y, c->len * .2f, c->wid * .85f }, V(c->len * .1f, c->wid * .425f), deg, shade(c->col, -25)); }
     if (c->model == 9) for (int k = 0; k < 6; k++) { Vector2 wc = vadd(c->p, vmul(f, c->len * (-.36f + .14f * k))); DrawRectanglePro((Rectangle){ wc.x, wc.y, c->len * .08f, c->wid * .7f }, V(c->len * .04f, c->wid * .35f), deg, (Color){ 40, 50, 70, 255 }); }
@@ -49,10 +63,14 @@ static void drawCar(const Car *c) {
 }
 static void drawPedAt(Vector2 p, float ang, Color shirt, Color skin, bool gun, bool dead) {
     if (dead) { DrawEllipse((int)p.x, (int)p.y, 9, 6, (Color){ 120, 10, 10, 200 }); DrawEllipse((int)p.x, (int)p.y, 6, 4, shirt); DrawCircleV(vadd(p, V(5, 0)), 3, skin); return; }
-    DrawCircleV(vadd(p, V(2, 2)), 7, (Color){ 0, 0, 0, 60 });
-    DrawRectanglePro((Rectangle){ p.x, p.y, 7, 14 }, V(3.5f, 7), ang * RAD2DEG, shirt);
-    DrawCircleV(p, 4.2f, skin);
-    if (gun) DrawRectanglePro((Rectangle){ p.x + cosf(ang) * 5, p.y + sinf(ang) * 5, 12, 3 }, V(0, 1.5f), ang * RAD2DEG, (Color){ 30, 30, 30, 255 });
+    Vector2 f = vang(ang), s = V(-f.y, f.x); float deg = ang * RAD2DEG;
+    DrawEllipse((int)p.x + 2, (int)p.y + 2, 7, 4, (Color){ 0, 0, 0, 60 });
+    /* feet hint so the sprite doesn't look like it's floating */
+    for (int k = -1; k <= 1; k += 2) DrawCircleV(vadd(p, vadd(vmul(f, -5), vmul(s, k * 2))), 1.6f, (Color){ 30, 26, 24, 230 });
+    DrawRectanglePro((Rectangle){ p.x, p.y, 7, 14 }, V(3.5f, 7), deg, shirt);
+    DrawRectanglePro((Rectangle){ p.x, p.y, 7, 7 }, V(3.5f, 10.3f), deg, ColorAlpha(shade(shirt, -35), 160)); /* shadowed lower torso = cheap depth */
+    DrawCircleV(p, 4.2f, skin); DrawCircleV(p, 4.2f, ColorAlpha(BLACK, 25));
+    if (gun) DrawRectanglePro((Rectangle){ p.x + cosf(ang) * 5, p.y + sinf(ang) * 5, 12, 3 }, V(0, 1.5f), deg, (Color){ 30, 30, 30, 255 });
 }
 /* ---- protagonist look (customisable on the title screen with C). Default: deep-brown skin. */
 static const Color APP_SKIN[5] = { { 70, 44, 30, 255 }, { 92, 58, 40, 255 }, { 120, 80, 55, 255 }, { 150, 105, 72, 255 }, { 180, 130, 95, 255 } };
@@ -70,8 +88,10 @@ static void drawPlayer(void) {
     Vector2 p = pl.p, f = vang(pl.ang), s = V(-f.y, f.x); float deg = pl.ang * RAD2DEG;
     Color top = pl.hurt > 0 ? (Color){ 255, 255, 255, 255 } : APP_TOP[app.top];
     Color skin = APP_SKIN[app.skin], hair = { 20, 16, 14, 255 };
-    DrawCircleV(vadd(p, V(2, 2)), 7, (Color){ 0, 0, 0, 60 });
+    DrawEllipse((int)p.x + 2, (int)p.y + 2, 7, 4, (Color){ 0, 0, 0, 60 });
+    for (int k = -1; k <= 1; k += 2) DrawCircleV(vadd(p, vadd(vmul(f, -5), vmul(s, k * 2))), 1.6f, (Color){ 30, 26, 24, 230 });
     DrawRectanglePro((Rectangle){ p.x, p.y, 7, 14 }, V(3.5f, 7), deg, top);
+    DrawRectanglePro((Rectangle){ p.x, p.y, 7, 7 }, V(3.5f, 10.3f), deg, ColorAlpha(shade(top, -35), 150));
     if (app.jacket > 0) DrawRectanglePro((Rectangle){ p.x, p.y, 7, 14 }, V(2.5f, 5.5f), deg, APP_JACKET[app.jacket]);
     if (app.hair == 1) DrawCircleV(p, 7.0f, hair);
     else if (app.hair == 0 || app.hair == 2) DrawCircleV(p, 5.0f, hair);
@@ -108,19 +128,63 @@ static void drawAppear(int row) {
 }
 static void drawBuilding(const Building *b) {
     float x = (float)(b->x * TILE), y = (float)(b->y * TILE), w = (float)(b->w * TILE), h = (float)(b->h * TILE); int off = b->kind == D_DOWN ? 10 : 6;
-    DrawRectangle((int)x + off, (int)y + off, (int)w, (int)h, (Color){ 0, 0, 0, 75 });
+    float na = nightAmt();
+    drawSoftShadowRect(x + off, y + off, w, h, 3, b->kind == D_DOWN ? 150 : 100);
     Color c = b->burnt ? (Color){ 48, 44, 42, 255 } : b->col;
-    DrawRectangle((int)x, (int)y, (int)w, (int)h, c); DrawRectangleLinesEx((Rectangle){ x, y, w, h }, 2, shade(c, -40));
-    Color r2 = shade(c, 18); DrawRectangle((int)x + 5, (int)y + 5, (int)w - 10, (int)h - 10, r2);
-    if (b->kind == D_DOWN) { DrawRectangle((int)x + 12, (int)y + 12, (int)w - 24, (int)h - 24, shade(c, 32)); DrawRectangleLines((int)x + 12, (int)y + 12, (int)w - 24, (int)h - 24, shade(c, -30)); for (int k = 0; k < (b->w * b->h) / 6; k++) { uint32_t hh = hsh(b->x + k, b->y, 77); DrawRectangle((int)x + 16 + (int)(hh % (unsigned)(w > 40 ? (int)w - 40 : 4)), (int)y + 16 + (int)((hh >> 8) % (unsigned)(h > 40 ? (int)h - 40 : 4)), 8, 6, shade(c, -22)); } }
-    else if (b->kind == D_RES) { DrawLineEx(V(x + 5, y + 5), V(x + w - 5, y + h - 5), 2, shade(c, -35)); DrawLineEx(V(x + w - 5, y + 5), V(x + 5, y + h - 5), 2, shade(c, -35)); }
-    else { for (float k = x + 16; k < x + w - 6; k += 16) DrawLine((int)k, (int)y + 6, (int)k, (int)(y + h - 6), shade(c, -28)); }
+    /* base facade: subtle top-lit gradient instead of a flat fill, plus a darker footing band for weight */
+    drawVGradient(x, y, w, h, shade(c, b->kind == D_DOWN ? 20 : 10), shade(c, -16));
+    DrawRectangle((int)x, (int)(y + h - 6), (int)w, 6, shade(c, -34));
+    DrawRectangleLinesEx((Rectangle){ x, y, w, h }, 2, shade(c, -45));
+    /* corner highlight (AO-ish: light catches the near/top edges, shadow pools opposite) */
+    DrawRectangle((int)x, (int)y, (int)w, 2, ColorAlpha(shade(c, 60), .5f));
+    DrawRectangle((int)x, (int)y, 2, (int)h, ColorAlpha(shade(c, 60), .4f));
+    DrawRectangle((int)(x + w - 2), (int)y, 2, (int)h, ColorAlpha(BLACK, .22f));
+    Color r2 = shade(c, 18); DrawRectangle((int)x + 5, (int)y + 5, (int)w - 10, (int)h - 10, ColorAlpha(r2, 160));
+    if (b->kind == D_DOWN) {
+        DrawRectangle((int)x + 12, (int)y + 12, (int)w - 24, (int)h - 24, shade(c, 28));
+        DrawRectangleLines((int)x + 12, (int)y + 12, (int)w - 24, (int)h - 24, shade(c, -30));
+        /* a real window grid: glass tint by day, warm lit squares at night, scattered dark (closed blinds) */
+        int cols = (int)clampf((w - 24) / 14.f, 2, 40), rows = (int)clampf((h - 24) / 14.f, 2, 40);
+        float gw = (w - 28) / cols, gh = (h - 28) / rows;
+        Color glassDay = shade(c, -34), glassLit = (Color){ 255, 205, 110, 255 };
+        for (int ry = 0; ry < rows; ry++) for (int rx = 0; rx < cols; rx++) {
+            uint32_t hh = hsh(b->x * 31 + rx, b->y * 17 + ry, 77);
+            float wx = x + 16 + rx * gw, wy = y + 16 + ry * gh, ww = gw - 4, wh = gh - 4; if (ww < 2 || wh < 2) continue;
+            bool lit = na > .08f && (hh % 5 == 0);
+            Color wc = lit ? ColorAlpha(glassLit, 170 + 80 * na) : ColorAlpha(glassDay, (hh % 9 == 0) ? 255 : 210);
+            DrawRectangle((int)wx, (int)wy, (int)ww, (int)wh, wc);
+            if (!lit) DrawRectangle((int)wx, (int)wy, (int)ww, 1, ColorAlpha(shade(c, 60), 90));
+        }
+        /* rooftop clutter: AC units / water tank, seeded so it's stable per building */
+        uint32_t rh2 = hsh(b->x, b->y, 201);
+        if (b->h >= 5 && rh2 % 3 == 0) { float tx = x + 10 + (rh2 % (unsigned)(w > 24 ? (int)w - 20 : 4)); DrawRectangle((int)tx, (int)y - 6, 10, 8, shade(c, -50)); DrawCircleV(V(tx + 5, y - 6), 5, shade(c, -40)); }
+    }
+    else if (b->kind == D_RES) {
+        /* pitched roof cap + a proper door + a handful of windows instead of a plain X */
+        DrawTriangle(V(x - 2, y), V(x + w + 2, y), V(x + w / 2, y - 12), shade(c, -20));
+        DrawTriangleLines(V(x - 2, y), V(x + w + 2, y), V(x + w / 2, y - 12), shade(c, -55));
+        int cols = (int)clampf((w - 16) / 18.f, 1, 10);
+        for (int k = 0; k < cols; k++) {
+            float wx = x + 8 + k * (w - 16) / cols, ww = (w - 16) / cols - 6;
+            if (ww < 4) continue;
+            uint32_t hh = hsh(b->x + k, b->y, 44); bool lit = na > .08f && hh % 3 != 0;
+            DrawRectangle((int)wx, (int)y + 10, (int)ww, 12, lit ? ColorAlpha((Color){ 255, 205, 110, 255 }, 170 + 80 * na) : shade(c, -32));
+            DrawRectangleLines((int)wx, (int)y + 10, (int)ww, 12, shade(c, -45));
+        }
+        float dw = clampf(w * .22f, 10, 22); DrawRectangle((int)(x + w / 2 - dw / 2), (int)(y + h - 20), (int)dw, 20, shade(c, -42));
+        DrawCircleV(V(x + w / 2 + dw * .3f, y + h - 10), 1.6f, shade(c, 60));
+    }
+    else { /* industrial: corrugated siding + loading-dock stripe + roof vents */
+        for (float k = x + 16; k < x + w - 6; k += 16) DrawLine((int)k, (int)y + 6, (int)k, (int)(y + h - 6), shade(c, -28));
+        DrawRectangle((int)x, (int)(y + h * .72f), (int)w, 6, (Color){ 230, 190, 40, 220 });
+        for (int k = 0; k < (int)(w / 40); k++) DrawRectangle((int)(x + 20 + k * 40), (int)y + 4, 14, 10, shade(c, -45));
+    }
     if (b->special == 1) { int tw = MeasureText("GUNS", 20); DrawRectangle((int)(x + w / 2) - tw / 2 - 6, (int)(y + h / 2) - 13, tw + 12, 26, (Color){ 20, 20, 24, 200 }); DrawText("GUNS", (int)(x + w / 2 - tw / 2), (int)(y + h / 2 - 10), 20, (Color){ 255, 210, 90, 255 }); }
     if (b->special == 2) { DrawText("DAYLIGHT", (int)(x + w / 2 - MeasureText("DAYLIGHT", 26) / 2), (int)(y + h / 2 - 22), 26, (Color){ 255, 220, 120, 255 }); DrawText("ASSURANCE", (int)(x + w / 2 - MeasureText("ASSURANCE", 14) / 2), (int)(y + h / 2 + 6), 14, (Color){ 230, 230, 230, 255 }); }
     if (b->special == 5) { int tw = MeasureText("+ PHARMACY", 14); DrawRectangle((int)(x + w / 2) - tw / 2 - 6, (int)(y + h / 2) - 10, tw + 12, 20, (Color){ 10, 40, 25, 210 }); DrawText("+ PHARMACY", (int)(x + w / 2 - tw / 2), (int)(y + h / 2 - 7), 14, (Color){ 160, 255, 190, 255 }); }
     if (b->special == 4) DrawText("HOME", (int)(x + w / 2 - MeasureText("HOME", 14) / 2), (int)(y + h / 2 - 7), 14, (Color){ 255, 255, 255, 200 });
-    if (b->burning) DrawRectangle((int)x, (int)y, (int)w, (int)h, (Color){ 255, 90, 0, (unsigned char)(50 + 30 * sinf((float)GetTime() * 8)) });
-    if (b->kind != D_IND && !b->burnt) { float na = nightAmt(); if (na > .05f) for (int yy = (int)y + 12; yy < (int)(y + h) - 8; yy += 24) for (int xx = (int)x + 12; xx < (int)(x + w) - 8; xx += 24) if (hsh(xx, yy, 31) % 5 == 0) DrawRectangle(xx, yy, 3, 3, (Color){ 255, 205, 120, (unsigned char)(na * 220) }); }
+    if (b->burning) { float t = (float)GetTime(); DrawRectangle((int)x, (int)y, (int)w, (int)h, (Color){ 255, 90, 0, (unsigned char)(50 + 30 * sinf(t * 8)) }); for (int k = 0; k < 2; k++) DrawCircleV(V(x + w * (0.25f + 0.5f * (k)), y + 4), 6 + 3 * sinf(t * 9 + k), (Color){ 60, 55, 50, (unsigned char)(90 * (0.5f + 0.5f * sinf(t * 3 + k))) }); }
+    if (b->kind != D_IND && !b->burnt && na <= .05f) for (int yy = (int)y + 12; yy < (int)(y + h) - 8; yy += 24) for (int xx = (int)x + 12; xx < (int)(x + w) - 8; xx += 24) if (hsh(xx, yy, 31) % 9 == 0) DrawRectangle(xx, yy, 3, 3, ColorAlpha(shade(c, -60), 70)); /* faint day-side grime speckle so facades aren't perfectly flat */
 }
 static void drawMarker(Vector2 p, Color c, float r) {
     float t = (float)GetTime(); float pr = r + 4 * sinf(t * 4);

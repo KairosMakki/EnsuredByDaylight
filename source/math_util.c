@@ -46,4 +46,27 @@ static Color shade(Color c, int d) {
     int r = (int)clampf((float)(c.r + d), 0, 255), g = (int)clampf((float)(c.g + d), 0, 255), b = (int)clampf((float)(c.b + d), 0, 255);
     Color o = { (unsigned char)r, (unsigned char)g, (unsigned char)b, c.a }; return o;
 }
+/* lerpColor/lerpColorA: simple per-channel colour interpolation, used for gradients (sky, water, building faces). */
+static Color lerpColor(Color a, Color b, float t) {
+    t = clampf(t, 0, 1);
+    Color o = { (unsigned char)lerpf(a.r, b.r, t), (unsigned char)lerpf(a.g, b.g, t), (unsigned char)lerpf(a.b, b.b, t), (unsigned char)lerpf(a.a, b.a, t) };
+    return o;
+}
+/* soft drop shadow: a handful of shrinking, fading rectangles instead of one hard-edged offset copy */
+static void drawSoftShadowRect(float x, float y, float w, float h, float off, int alpha) {
+    int N = 4;
+    for (int i = N; i >= 1; i--) {
+        float o = off * i / N, grow = (N - i) * 0.9f;
+        DrawRectangle((int)(x + o - grow * .5f), (int)(y + o - grow * .5f), (int)(w + grow), (int)(h + grow), (Color){ 0, 0, 0, (unsigned char)(alpha / (N + 1 - i)) });
+    }
+}
+/* vertical gradient fill approximated with horizontal bands -- cheap "lit from above" look for flat raylib rectangles */
+static void drawVGradient(float x, float y, float w, float h, Color top, Color bot) {
+    int bands = (int)clampf(h / 6.0f, 4, 24);
+    for (int i = 0; i < bands; i++) {
+        float t0 = (float)i / bands, t1 = (float)(i + 1) / bands;
+        Color c = lerpColor(top, bot, (t0 + t1) * .5f);
+        DrawRectangle((int)x, (int)(y + h * t0), (int)w, (int)(h * (t1 - t0)) + 1, c);
+    }
+}
 

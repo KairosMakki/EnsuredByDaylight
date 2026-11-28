@@ -315,10 +315,17 @@ static void drawWorld(void) {
         if (x < 0 || y < 0 || x >= MW || y >= MH) continue; int t = tile[y][x]; int px = x * TILE, py = y * TILE; uint32_t h = hsh(x, y, 5);
         Color c;
         switch (t) {
-        case T_GRASS: c = (Color){ (unsigned char)(78 + h % 10), (unsigned char)(128 + h % 14), (unsigned char)(68 + h % 8), 255 }; DrawRectangle(px, py, TILE, TILE, c); break;
-        case T_PARK: c = (Color){ (unsigned char)(56 + h % 8), (unsigned char)(112 + h % 14), (unsigned char)(60 + h % 8), 255 }; DrawRectangle(px, py, TILE, TILE, c); break;
-        case T_SIDE: DrawRectangle(px, py, TILE, TILE, (Color){ 168, 166, 160, 255 }); DrawRectangleLines(px, py, TILE, TILE, (Color){ 148, 146, 140, 255 }); break;
-        case T_WATER: DrawRectangle(px, py, TILE, TILE, (Color){ 40, 100, 160, 255 }); if (((int)(tt * 2) + x + y * 3) % 7 == 0) DrawLine(px + 6, py + 10, px + 22, py + 10, (Color){ 120, 180, 220, 200 }); break;
+        case T_GRASS: c = (Color){ (unsigned char)(78 + h % 10), (unsigned char)(128 + h % 14), (unsigned char)(68 + h % 8), 255 }; DrawRectangle(px, py, TILE, TILE, c);
+            for (int k = 0; k < 3; k++) { uint32_t g = hsh(x * 5 + k, y * 11, 61); DrawLine(px + (int)(g % TILE), py + (int)((g >> 6) % TILE), px + (int)(g % TILE) - 1, py + (int)((g >> 6) % TILE) - 3, shade(c, g % 2 ? 18 : -18)); } break;
+        case T_PARK: c = (Color){ (unsigned char)(56 + h % 8), (unsigned char)(112 + h % 14), (unsigned char)(60 + h % 8), 255 }; DrawRectangle(px, py, TILE, TILE, c);
+            for (int k = 0; k < 4; k++) { uint32_t g = hsh(x * 7 + k, y * 13, 62); DrawLine(px + (int)(g % TILE), py + (int)((g >> 6) % TILE), px + (int)(g % TILE), py + (int)((g >> 6) % TILE) - 4, shade(c, g % 2 ? 22 : -22)); } break;
+        case T_SIDE: DrawRectangle(px, py, TILE, TILE, (Color){ 168, 166, 160, 255 }); DrawRectangleLines(px, py, TILE, TILE, (Color){ 148, 146, 140, 255 });
+            DrawLine(px + TILE / 2, py, px + TILE / 2, py + TILE, (Color){ 150, 148, 142, 180 });
+            if (h % 11 == 0) DrawLine(px + 4 + (int)(h % 10), py + 2, px + (int)(h % 6), py + TILE - 3, (Color){ 120, 118, 112, 160 }); break;
+        case T_WATER: { Color deep = (Color){ 22, 62, 108, 255 }, shal = (Color){ 54, 118, 176, 255 }; Color wc = lerpColor(deep, shal, 0.4f + 0.25f * sinf(x * .3f + y * .2f)); DrawRectangle(px, py, TILE, TILE, wc);
+            if (((int)(tt * 2) + x + y * 3) % 7 == 0) DrawLine(px + 6, py + 10, px + 22, py + 10, (Color){ 150, 205, 235, 170 });
+            if (((int)(tt * 1.6f) + x * 2 + y) % 11 == 0) DrawLine(px + 2, py + 22, px + 18, py + 22, (Color){ 120, 180, 220, 120 });
+            if (tileAt(x, y - 1) != T_WATER) DrawRectangle(px, py, TILE, 4, (Color){ 210, 230, 240, 90 }); } break;
         case T_BRIDGE: DrawRectangle(px, py, TILE, TILE, (Color){ 70, 70, 76, 255 }); break;
         default: DrawRectangle(px, py, TILE, TILE, (Color){ 62, 62, 68, 255 }); break;
         }
@@ -333,7 +340,17 @@ static void drawWorld(void) {
             if (t == T_BRIDGE) { if (!isRoad(tileAt(x - 1, y)) && rv[y][x] == 0) DrawRectangle(px, py, 4, TILE, (Color){ 120, 100, 80, 255 }); if (!isRoad(tileAt(x + 1, y)) && rv[y][x] == 2) DrawRectangle(px + TILE - 4, py, 4, TILE, (Color){ 120, 100, 80, 255 }); }
         }
         if (isRoad(t) && !(rv[y][x] >= 0 && rh[y][x] >= 0)) for (int k = 0; k < 3; k++) { uint32_t g = hsh(x * 7 + k, y * 3, 9); DrawRectangle(px + (int)(g % 30), py + (int)((g >> 8) % 30), 2, 2, (Color){ 0, 0, 0, 55 }); }
-        if (t == T_PARK && h % 5 == 0) { DrawCircle(px + 16 + (int)(h % 7) - 3, py + 16, 11, (Color){ 30, 80, 40, 255 }); DrawCircle(px + 14, py + 14, 7, (Color){ 46, 110, 54, 255 }); }
+        if (isRoad(t) && rv[y][x] >= 0 && rh[y][x] >= 0) { /* intersection crosswalk hatching on the two approach edges */
+            for (int k = 0; k < 6; k++) DrawRectangle(px + 2, py + 3 + k * 5, TILE - 4, 2, (Color){ 225, 225, 220, 70 });
+        }
+        if (t == T_PARK && h % 5 == 0) {
+            int tx = px + 16 + (int)(h % 7) - 3, ty = py + 16;
+            DrawEllipse(tx + 2, ty + 10, 10, 4, (Color){ 0, 0, 0, 55 });
+            DrawRectangle(tx - 2, ty + 2, 4, 9, (Color){ 70, 48, 30, 255 });
+            DrawCircle(tx, ty, 11, (Color){ 26, 70, 36, 255 });
+            DrawCircle(tx - 3, ty - 3, 8, (Color){ 40, 98, 48, 255 });
+            DrawCircle(tx + 2, ty - 5, 6, (Color){ 58, 128, 64, 255 });
+        }
     }
     for (int i = 0; i < nb; i++) { Building *b = &bl[i]; if (b->x * TILE > br.x + 40 || (b->x + b->w) * TILE < tl.x - 40 || b->y * TILE > br.y + 40 || (b->y + b->h) * TILE < tl.y - 40) continue; drawBuilding(b); }
     for (int i = 0; i < MAXPK; i++) { Pickup *p = &pk[i]; if (!p->on) continue; float bob = sinf(tt * 4 + i) * 2;
