@@ -18,6 +18,34 @@
    composition, since the heist interior/exterior views share that draw
    path. Depends on: entities.c/world.c for the data being drawn,
    math_util.c (shade). */
+/* protagonist look (customisable on the title screen with C). Default: deep-brown skin.
+   Declared up here (rather than down by drawPlayer/drawAppear, where they used to live) so
+   drawBike() can also reach them to render the player riding a motorcycle. */
+static const Color APP_SKIN[5] = { { 70, 44, 30, 255 }, { 92, 58, 40, 255 }, { 120, 80, 55, 255 }, { 150, 105, 72, 255 }, { 180, 130, 95, 255 } };
+static const Color APP_TOP[6] = { { 235, 195, 40, 255 }, { 40, 90, 200, 255 }, { 200, 40, 40, 255 }, { 230, 230, 230, 255 }, { 60, 160, 90, 255 }, { 35, 35, 40, 255 } };
+static const Color APP_JACKET[6] = { { 0, 0, 0, 0 }, { 30, 30, 35, 255 }, { 120, 40, 40, 255 }, { 70, 90, 60, 255 }, { 160, 120, 60, 255 }, { 50, 60, 90, 255 } };
+static const char *APP_HAIR[4] = { "Short", "Afro", "Cornrows", "Bald" };
+static struct { int skin, hair, top, jacket; } app = { 0, 0, 0, 0 };
+static bool appearOn = false; static int appRow = 0;
+/* a seated rider sketched on top of a bike: helmeted head, torso leaning into the handlebars,
+   knees tucked against the tank. driver==1 uses the player's customised look; driver==2 (an
+   NPC bike in traffic/pursuit) gets a stable per-instance look hashed from the car's own
+   address, so the same bike keeps the same rider from frame to frame without needing to
+   store extra state on Car. */
+static void drawBikeRider(const Car *c) {
+    Vector2 f = vang(c->ang), s = V(-f.y, f.x), seat = vadd(c->p, vmul(f, -c->len * .04f)); float deg = c->ang * RAD2DEG;
+    Color shirt, skin, helmet;
+    if (c->driver == 1) { shirt = pl.hurt > 0 ? (Color){ 255, 255, 255, 255 } : (app.jacket > 0 ? APP_JACKET[app.jacket] : APP_TOP[app.top]); skin = APP_SKIN[app.skin]; helmet = shade(shirt, -50); }
+    else { uint32_t h = hsh((int)((uintptr_t)c & 0xFFFF), (int)(((uintptr_t)c >> 16) & 0xFFFF), 303);
+        static const Color jk[5] = { { 35, 35, 40, 255 }, { 120, 30, 30, 255 }, { 40, 60, 110, 255 }, { 60, 90, 60, 255 }, { 90, 70, 40, 255 } };
+        shirt = jk[h % 5]; skin = APP_SKIN[(h >> 4) % 5]; helmet = shade(jk[(h >> 8) % 5], 20); }
+    DrawEllipse((int)seat.x + 2, (int)seat.y + 2, c->wid * .34f, c->wid * .22f, (Color){ 0, 0, 0, 70 }); /* rider's own ground shadow, separate from the bike's */
+    for (int k = -1; k <= 1; k += 2) { Vector2 knee = vadd(vadd(seat, vmul(f, c->len * .14f)), vmul(s, k * c->wid * .22f)); DrawCircleV(knee, 2.2f, shade(shirt, -25)); } /* tucked knees either side of the tank */
+    DrawRectanglePro((Rectangle){ seat.x, seat.y, c->len * .34f, c->wid * .4f }, V(c->len * .1f, c->wid * .2f), deg, shirt); /* torso, leaned slightly forward over the bars */
+    DrawCircleV(vadd(seat, vmul(f, c->len * .2f)), c->wid * .22f, helmet); /* helmeted head */
+    DrawCircleV(vadd(seat, vmul(f, c->len * .26f)), c->wid * .1f, ColorAlpha((Color){ 140, 180, 210, 255 }, 200)); /* visor glint */
+    (void)skin;
+}
 static void drawBike(const Car *c) {
     float deg = c->ang * RAD2DEG; Vector2 f = vang(c->ang), s = V(-f.y, f.x);
     DrawCircleV(vadd(c->p, V(2, 2)), c->wid * .5f, (Color){ 0, 0, 0, 55 });
@@ -27,6 +55,7 @@ static void drawBike(const Car *c) {
     DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .78f, c->wid * .5f }, V(c->len * .39f, c->wid * .25f), deg, c->col);
     { Vector2 hp = vsub(c->p, vmul(s, c->wid * .14f)); DrawRectanglePro((Rectangle){ hp.x, hp.y, c->len * .72f, c->wid * .14f }, V(c->len * .36f, c->wid * .07f), deg, ColorAlpha(shade(c->col, 55), 140)); }
     if (c->wreck) { DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .5f, c->wid * .4f }, V(c->len * .25f, c->wid * .2f), deg, (Color){ 15, 15, 15, 255 }); return; }
+    if (c->driver != 0) drawBikeRider(c); /* only an occupied bike (player or NPC) shows a rider -- a parked/empty one stays bare */
     DrawCircleV(vadd(c->p, vmul(f, c->len * .36f)), 3, (Color){ 20, 20, 20, 255 });
     DrawCircleV(vsub(c->p, vmul(f, c->len * .36f)), 3, (Color){ 20, 20, 20, 255 });
     DrawCircleV(vadd(c->p, vmul(f, c->len * .5f - 1)), 1.8f, (Color){ 255, 245, 190, 255 });
@@ -72,13 +101,6 @@ static void drawPedAt(Vector2 p, float ang, Color shirt, Color skin, bool gun, b
     DrawCircleV(p, 4.2f, skin); DrawCircleV(p, 4.2f, ColorAlpha(BLACK, 25));
     if (gun) DrawRectanglePro((Rectangle){ p.x + cosf(ang) * 5, p.y + sinf(ang) * 5, 12, 3 }, V(0, 1.5f), deg, (Color){ 30, 30, 30, 255 });
 }
-/* ---- protagonist look (customisable on the title screen with C). Default: deep-brown skin. */
-static const Color APP_SKIN[5] = { { 70, 44, 30, 255 }, { 92, 58, 40, 255 }, { 120, 80, 55, 255 }, { 150, 105, 72, 255 }, { 180, 130, 95, 255 } };
-static const Color APP_TOP[6] = { { 235, 195, 40, 255 }, { 40, 90, 200, 255 }, { 200, 40, 40, 255 }, { 230, 230, 230, 255 }, { 60, 160, 90, 255 }, { 35, 35, 40, 255 } };
-static const Color APP_JACKET[6] = { { 0, 0, 0, 0 }, { 30, 30, 35, 255 }, { 120, 40, 40, 255 }, { 70, 90, 60, 255 }, { 160, 120, 60, 255 }, { 50, 60, 90, 255 } };
-static const char *APP_HAIR[4] = { "Short", "Afro", "Cornrows", "Bald" };
-static struct { int skin, hair, top, jacket; } app = { 0, 0, 0, 0 };
-static bool appearOn = false; static int appRow = 0;
 static void cycleApp(int row, int d) {
     int *f[4] = { &app.skin, &app.hair, &app.top, &app.jacket }; int n[4] = { 5, 4, 6, 6 };
     *f[row] = (*f[row] + d + n[row]) % n[row];
