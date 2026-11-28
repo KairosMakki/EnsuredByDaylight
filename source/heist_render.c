@@ -268,7 +268,7 @@ static void drawInterior(void) {
     }
     DrawRectangle(29 * TILE, TILE, 13 * TILE, 10 * TILE, (Color){ 74, 70, 50, 255 });
     DrawRectangle((int)hSafe.x - 12, (int)hSafe.y - 12, 24, 24, (Color){ 40, 40, 44, 255 });
-    for (int i = 0; i < MAXPED; i++) { Ped *q = &peds[i]; if (!q->on) continue; drawPedAt(q->p, q->ang, q->shirt, (Color){ 220, 180, 150, 255 }, true, q->dead); }
+    for (int i = 0; i < MAXPED; i++) { Ped *q = &peds[i]; if (!q->on) continue; drawPedAt(q->p, q->ang, q->shirt, (Color){ 220, 180, 150, 255 }, true, q->dead, &q->gt); }
     for (int i = 0; i < MAXBUL; i++) if (bul[i].on) DrawCircleV(bul[i].p, 2.5f, (Color){ 255, 240, 160, 255 });
     drawPlayer();
 }
@@ -359,13 +359,13 @@ static void drawWorld(void) {
         else if (p->kind == 2) { DrawRectangle((int)p->p.x - 6, (int)(p->p.y + bob) - 6, 12, 12, WHITE); DrawRectangle((int)p->p.x - 1, (int)(p->p.y + bob) - 5, 3, 10, RED); DrawRectangle((int)p->p.x - 5, (int)(p->p.y + bob) - 1, 10, 3, RED); }
         else DrawCircleV(V(p->p.x, p->p.y + bob), 6, (Color){ 80, 130, 230, 255 }); }
     for (int i = 0; i < MAXFZ; i++) if (fz[i].on) { DrawCircleV(fz[i].p, fz[i].r * 0.8f, (Color){ 255, 90, 0, 60 }); }
-    for (int i = 0; i < MAXPED; i++) if (peds[i].on && peds[i].dead) drawPedAt(peds[i].p, peds[i].ang, peds[i].shirt, (Color){ 220, 180, 150, 255 }, false, true);
+    for (int i = 0; i < MAXPED; i++) if (peds[i].on && peds[i].dead) drawPedAt(peds[i].p, peds[i].ang, peds[i].shirt, (Color){ 220, 180, 150, 255 }, false, true, &peds[i].gt);
     for (int i = 0; i < MAXSPK; i++) if (spk[i].on) { Spike *s = &spk[i]; Vector2 a = vang(s->ang), n = V(-a.y, a.x); unsigned char al = (unsigned char)(255 * clampf(s->t / 3.f, 0, 1));
         DrawLineEx(vsub(s->p, vmul(a, 45)), vadd(s->p, vmul(a, 45)), 5, (Color){ 20, 20, 24, al });
         for (int k = -4; k <= 4; k++) { Vector2 q = vadd(s->p, vmul(a, k * 10.f)); DrawLineEx(vadd(q, vmul(n, -4)), vadd(q, vmul(n, 4)), 1.5f, (Color){ 215, 215, 220, al }); } }
     for (int i = 0; i < MAXCAR; i++) if (cars[i].on) drawCar(&cars[i]);
-    for (int i = 0; i < MAXPED; i++) { Ped *q = &peds[i]; if (!q->on || q->dead || (q->ally && crewRiding())) continue; bool armed = q->hostile || q->kind == P_GANG || q->kind == P_HIT || (q->kind == P_COP && stars() > 0); drawPedAt(q->p, q->ang, q->shirt, (Color){ 220, 180, 150, 255 }, armed, false); if (q->named) DrawText(q->name, (int)q->p.x - MeasureText(q->name, 10) / 2, (int)q->p.y - 20, 10, (Color){ 255, 80, 80, 255 }); }
-    if (pl.car < 0 && pl.hp > 0) drawPlayer(); else if (pl.car < 0) drawPedAt(pl.p, pl.ang, APP_TOP[app.top], APP_SKIN[app.skin], false, true);
+    for (int i = 0; i < MAXPED; i++) { Ped *q = &peds[i]; if (!q->on || q->dead || (q->ally && crewRiding())) continue; bool armed = q->hostile || q->kind == P_GANG || q->kind == P_HIT || (q->kind == P_COP && stars() > 0); drawPedAt(q->p, q->ang, q->shirt, (Color){ 220, 180, 150, 255 }, armed, false, &q->gt); if (q->named) DrawText(q->name, (int)q->p.x - MeasureText(q->name, 10) / 2, (int)q->p.y - 20, 10, (Color){ 255, 80, 80, 255 }); }
+    if (pl.car < 0 && pl.hp > 0) drawPlayer(); else if (pl.car < 0) drawPedAt(pl.p, pl.ang, APP_TOP[app.top], APP_SKIN[app.skin], false, true, &pl.gt);
     if (heli.on) {
         Vector2 p = heli.p; float fa = vlen(heli.v) > 30 ? atan2f(heli.v.y, heli.v.x) : heli.ang, deg = fa * RAD2DEG; Vector2 f = vang(fa);
         DrawEllipse((int)p.x + 22, (int)p.y + 34, 22, 9, (Color){ 0, 0, 0, 70 });

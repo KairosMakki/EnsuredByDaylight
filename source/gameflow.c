@@ -284,6 +284,7 @@ static void updateGame(float dt) {
     playT += dt; hintT -= dt; gtime += dt / 20.0f; if (gtime >= 48) gtime -= 24;
     if (mqn > 0) { mqT += dt; if (mqT > 4.5f || (mqn > 1 && mqT > 3)) { for (int i = 1; i < mqn; i++) strcpy(mq[i - 1], mq[i]); mqn--; mqT = 0; } }
     playerUpdate(dt);
+    if (pl.car < 0 && pl.hp > 0) gaitStep(&pl.gt, pl.p, pl.ang, dt); else pl.gt.init = false;
     if (pl.car >= 0 && cars[pl.car].kind == 3 && cars[pl.car].ap == 0 && cars[pl.car].driver == 1 && wpSet) startRide(&cars[pl.car]);
     if (IsKeyPressed(KEY_E) && pl.hp > 0 && pl.car < 0) {
         if (chap < NCH && mstate == 0 && vdist(pl.p, ms[chap].gpos) < 56) openOffer();
@@ -294,7 +295,7 @@ static void updateGame(float dt) {
         else { int ni = -1; float bd = 38; for (int i = 0; i < MAXPED; i++) if (peds[i].on && !peds[i].dead && peds[i].kind == P_CIV && !peds[i].hostile) { float d = vdist(peds[i].p, pl.p); if (d < bd) { bd = d; ni = i; } }
             if (ni >= 0) { char tb[4][240]; int n; makeTalk(&peds[ni], tb, &n); openDlg(tb, n, 0); peds[ni].t = 4; } }
     }
-    for (int i = 0; i < MAXPED; i++) if (peds[i].on) updPed(i, dt);
+    for (int i = 0; i < MAXPED; i++) if (peds[i].on) { updPed(i, dt); if (!peds[i].dead) gaitStep(&peds[i].gt, peds[i].p, peds[i].ang, dt); }
     if (!inInt) { updCars(dt); copManager(dt); heliUpdate(dt); updSpikes(dt); spawners(dt); missionUpdate(dt); sjUpdate(dt); gangsAndEvents(dt); }
     updBullets(dt); heistUpdate(dt);
     for (int i = 0; i < MAXFZ; i++) if (fz[i].on) { FireZ *f = &fz[i]; f->t -= dt; if (f->t <= 0) { f->on = false; continue; } igniteBuildingAt(f->p); for (int k = 0; k < 2; k++) flameAt(vadd(f->p, V(rf(-f->r, f->r) * .7f, rf(-f->r, f->r) * .7f)));

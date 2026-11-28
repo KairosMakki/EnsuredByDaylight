@@ -33,7 +33,22 @@
    these globals directly, so this file is a dependency of almost
    everything compiled after it. */
 typedef struct { Vector2 p, v; float ang, hp, speed, t, stuck, wreckT, accel, maxSpd, len, wid, handling, maxHp; int driver, kind, dir, mode, nd, inter, model; bool on, wreck, keep, bike; Color col; int ap, fare; bool block, flat; } Car;
-typedef struct { Vector2 p, v; float hp, ang, t, cd, flee, deadT, wakeDist; bool on, dead, hostile, mission, wake, named, sj, escort, ally; int kind, wep, dir; uint32_t talk; Color shirt; char name[40]; } Ped;
+/* walk-cycle state shared by peds and the player: `phase` advances with distance actually
+   walked (so feet never skate), `amp` eases 0..~1.5 with speed (0 = standing, 1 = stroll/jog,
+   >1 = sprint). All-zero is a valid "standing, uninitialised" state, so memset() spawns are fine. */
+typedef struct { Vector2 last; float phase, amp; bool init; } Gait;
+#define GAIT_CYCLE 40.f /* px of travel per full stride (left+right) */
+static void gaitStep(Gait *g, Vector2 p, float ang, float dt) {
+    if (dt <= 0) return;
+    if (!g->init || vdist(p, g->last) > 48) { g->last = p; g->init = true; g->amp = 0; return; } /* spawn / teleport: don't animate the jump */
+    Vector2 d = vsub(p, g->last); float dl = vlen(d); g->last = p;
+    float spd = dl / dt;
+    float target = spd < 10 ? 0 : clampf(spd / 40.f, 0, 1) + clampf((spd - 110.f) / 250.f, 0, .5f);
+    g->amp += (target - g->amp) * clampf(12 * dt, 0, 1);
+    float sgn = vdot(d, vang(ang)) < -0.5f * dl ? -1.f : 1.f; /* backpedalling runs the cycle in reverse */
+    if (spd >= 10) g->phase = fmodf(g->phase + sgn * dl * (2 * PI_F / GAIT_CYCLE) + 2 * PI_F, 2 * PI_F);
+}
+typedef struct { Vector2 p, v; float hp, ang, t, cd, flee, deadT, wakeDist; bool on, dead, hostile, mission, wake, named, sj, escort, ally; int kind, wep, dir; uint32_t talk; Color shirt; char name[40]; Gait gt; } Ped;
 typedef struct { Vector2 p, v; float life, dmg; int owner, kind; bool on; } Bullet;
 typedef struct { Vector2 p, v; float life, max, size; Color c; int type; bool on; } Part;
 typedef struct { Vector2 p; int kind, val, wep; float t; bool on; } Pickup;
@@ -54,7 +69,7 @@ static const Weapon W[NW] = {
     {"Arson Kit",45,1.3f,420,0,1,0,300,4,80,380,2},
     {"Total Loss RPG",160,0.7f,560,0.01f,1,0,3500,3,300,700,1}
 };
-static struct { Vector2 p; float ang, hp, armor, cd, heat, hurt, respawn, unseen; int money, wep, car; int ammo[NW]; bool own[NW]; int kills; int medkits; float healT, healLast; int molotovs, grenades, smokeBombs;
+static struct { Vector2 p; Gait gt; float ang, hp, armor, cd, heat, hurt, respawn, unseen; int money, wep, car; int ammo[NW]; bool own[NW]; int kills; int medkits; float healT, healLast; int molotovs, grenades, smokeBombs;
     /* weapon attachments, per weapon slot: extended mag (+carry per restock),
        suppressor (less heat/noise, slight damage trade-off), sight (tighter spread) */
     bool extMag[NW], suppr[NW], sight[NW]; } pl;

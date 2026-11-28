@@ -90,38 +90,64 @@ static void drawCar(const Car *c) {
     if (c->model == 4) DrawRectanglePro((Rectangle){ c->p.x, c->p.y, 6, 4 }, V(3, 2), deg, (Color){ 30, 30, 30, 255 });
     if (c->kind == 3) DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .22f, c->wid * .4f }, V(c->len * .11f, c->wid * .2f), deg, (Color){ 255, 255, 255, 255 });
 }
-static void drawPedAt(Vector2 p, float ang, Color shirt, Color skin, bool gun, bool dead) {
+/* ---- walk cycle -------------------------------------------------------
+   Top-down, so the "walk" is read from the feet and arms: shoes alternate forward/back along
+   the facing direction (lifting slightly as they swing through), hands swing opposite to the
+   leg on the same side, and the torso rolls a touch side to side. `g->amp` scales everything,
+   so a standing figure falls back to the old static pose and a sprint takes longer strides. */
+static Vector2 walkSway(Vector2 p, Vector2 s, const Gait *g) { return vadd(p, vmul(s, sinf(g->phase) * .7f * g->amp)); }
+static void drawWalkLegs(Vector2 p, Vector2 f, Vector2 s, float deg, const Gait *g) {
+    Color pants = { 44, 42, 54, 255 }, shoe = { 30, 26, 24, 235 };
+    for (int k = -1; k <= 1; k += 2) {
+        float ph = g->phase + (k > 0 ? 0.f : PI_F), sw = sinf(ph) * 4.8f * g->amp, lift = fmaxf(0.f, cosf(ph)) * g->amp;
+        Vector2 foot = vadd(vadd(p, vmul(f, -3.5f + sw)), vmul(s, k * 2.2f));
+        if (g->amp > .05f) DrawLineEx(vadd(p, vmul(s, k * 1.8f)), foot, 2.4f, pants);
+        DrawRectanglePro((Rectangle){ foot.x, foot.y, 4.4f + lift * .8f, 2.8f + lift * .5f }, V((4.4f + lift * .8f) / 2, (2.8f + lift * .5f) / 2), deg, shoe);
+    }
+}
+static void drawWalkArms(Vector2 p, Vector2 f, Vector2 s, Color sleeve, Color skin, bool gun, const Gait *g) {
+    for (int k = -1; k <= 1; k += 2) {
+        Vector2 sh = vadd(p, vmul(s, k * 5.5f)), hand;
+        if (gun && k > 0) hand = vadd(vadd(p, vmul(f, 9.f)), vmul(s, 1.8f)); /* trigger arm stays out front, steady */
+        else { float sw = sinf(g->phase + (k > 0 ? PI_F : 0.f)) * 3.6f * g->amp; hand = vadd(vadd(p, vmul(f, sw)), vmul(s, k * (7.6f - .15f * fabsf(sw)))); }
+        DrawLineEx(sh, hand, 2.6f, sleeve); DrawCircleV(hand, 1.7f, skin);
+    }
+}
+static void drawPedAt(Vector2 p, float ang, Color shirt, Color skin, bool gun, bool dead, const Gait *g) {
     if (dead) { DrawEllipse((int)p.x, (int)p.y, 9, 6, (Color){ 120, 10, 10, 200 }); DrawEllipse((int)p.x, (int)p.y, 6, 4, shirt); DrawCircleV(vadd(p, V(5, 0)), 3, skin); return; }
     Vector2 f = vang(ang), s = V(-f.y, f.x); float deg = ang * RAD2DEG;
     DrawEllipse((int)p.x + 2, (int)p.y + 2, 7, 4, (Color){ 0, 0, 0, 60 });
-    /* feet hint so the sprite doesn't look like it's floating */
-    for (int k = -1; k <= 1; k += 2) DrawCircleV(vadd(p, vadd(vmul(f, -5), vmul(s, k * 2))), 1.6f, (Color){ 30, 26, 24, 230 });
-    DrawRectanglePro((Rectangle){ p.x, p.y, 7, 14 }, V(3.5f, 7), deg, shirt);
-    DrawRectanglePro((Rectangle){ p.x, p.y, 7, 7 }, V(3.5f, 10.3f), deg, ColorAlpha(shade(shirt, -35), 160)); /* shadowed lower torso = cheap depth */
-    DrawCircleV(p, 4.2f, skin); DrawCircleV(p, 4.2f, ColorAlpha(BLACK, 25));
-    if (gun) DrawRectanglePro((Rectangle){ p.x + cosf(ang) * 5, p.y + sinf(ang) * 5, 12, 3 }, V(0, 1.5f), deg, (Color){ 30, 30, 30, 255 });
+    drawWalkLegs(p, f, s, deg, g);
+    Vector2 b = walkSway(p, s, g); /* everything above the legs shares the swayed centre */
+    DrawRectanglePro((Rectangle){ b.x, b.y, 7, 14 }, V(3.5f, 7), deg, shirt);
+    DrawRectanglePro((Rectangle){ b.x, b.y, 7, 7 }, V(3.5f, 10.3f), deg, ColorAlpha(shade(shirt, -35), 160)); /* shadowed lower torso = cheap depth */
+    drawWalkArms(b, f, s, shade(shirt, -15), skin, gun, g);
+    DrawCircleV(b, 4.2f, skin); DrawCircleV(b, 4.2f, (Color){ 0, 0, 0, 25 }); /* subtle head shading (ColorAlpha takes 0..1, so the old ColorAlpha(BLACK, 25) was opaque black) */
+    if (gun) DrawRectanglePro((Rectangle){ b.x + cosf(ang) * 5, b.y + sinf(ang) * 5, 12, 3 }, V(0, 1.5f), deg, (Color){ 30, 30, 30, 255 });
 }
 static void cycleApp(int row, int d) {
     int *f[4] = { &app.skin, &app.hair, &app.top, &app.jacket }; int n[4] = { 5, 4, 6, 6 };
     *f[row] = (*f[row] + d + n[row]) % n[row];
 }
 static void drawPlayer(void) {
-    /* every part is centred on pl.p and drawn in a fixed order, so nothing drifts off the head */
+    /* every part is centred on b (pl.p plus the walk sway) and drawn in a fixed order, so nothing drifts off the head */
     Vector2 p = pl.p, f = vang(pl.ang), s = V(-f.y, f.x); float deg = pl.ang * RAD2DEG;
     Color top = pl.hurt > 0 ? (Color){ 255, 255, 255, 255 } : APP_TOP[app.top];
     Color skin = APP_SKIN[app.skin], hair = { 20, 16, 14, 255 };
     DrawEllipse((int)p.x + 2, (int)p.y + 2, 7, 4, (Color){ 0, 0, 0, 60 });
-    for (int k = -1; k <= 1; k += 2) DrawCircleV(vadd(p, vadd(vmul(f, -5), vmul(s, k * 2))), 1.6f, (Color){ 30, 26, 24, 230 });
-    DrawRectanglePro((Rectangle){ p.x, p.y, 7, 14 }, V(3.5f, 7), deg, top);
-    DrawRectanglePro((Rectangle){ p.x, p.y, 7, 7 }, V(3.5f, 10.3f), deg, ColorAlpha(shade(top, -35), 150));
-    if (app.jacket > 0) DrawRectanglePro((Rectangle){ p.x, p.y, 7, 14 }, V(2.5f, 5.5f), deg, APP_JACKET[app.jacket]);
-    if (app.hair == 1) DrawCircleV(p, 7.0f, hair);
-    else if (app.hair == 0 || app.hair == 2) DrawCircleV(p, 5.0f, hair);
+    drawWalkLegs(p, f, s, deg, &pl.gt);
+    Vector2 b = walkSway(p, s, &pl.gt);
+    DrawRectanglePro((Rectangle){ b.x, b.y, 7, 14 }, V(3.5f, 7), deg, top);
+    DrawRectanglePro((Rectangle){ b.x, b.y, 7, 7 }, V(3.5f, 10.3f), deg, ColorAlpha(shade(top, -35), 150));
+    if (app.jacket > 0) DrawRectanglePro((Rectangle){ b.x, b.y, 7, 14 }, V(2.5f, 5.5f), deg, APP_JACKET[app.jacket]);
+    drawWalkArms(b, f, s, app.jacket > 0 ? APP_JACKET[app.jacket] : shade(top, -15), skin, pl.wep != 0, &pl.gt);
+    if (app.hair == 1) DrawCircleV(b, 7.0f, hair);
+    else if (app.hair == 0 || app.hair == 2) DrawCircleV(b, 5.0f, hair);
     if (app.hair == 2) { /* three cornrow lines running back from the crown */
-        for (int k = -1; k <= 1; k++) DrawLineEx(vadd(p, vmul(s, k * 2.2f)), vsub(p, vmul(f, 4.5f)), 1.0f, (Color){ 60, 50, 45, 255 });
+        for (int k = -1; k <= 1; k++) DrawLineEx(vadd(b, vmul(s, k * 2.2f)), vsub(b, vmul(f, 4.5f)), 1.0f, (Color){ 60, 50, 45, 255 });
     }
-    DrawCircleV(p, 4.2f, skin);
-    if (pl.wep != 0) DrawRectanglePro((Rectangle){ p.x + f.x * 5, p.y + f.y * 5, 12, 3 }, V(0, 1.5f), deg, (Color){ 30, 30, 30, 255 });
+    DrawCircleV(b, 4.2f, skin);
+    if (pl.wep != 0) DrawRectanglePro((Rectangle){ b.x + f.x * 5, b.y + f.y * 5, 12, 3 }, V(0, 1.5f), deg, (Color){ 30, 30, 30, 255 });
 }
 static void drawAppear(int row) {
     int W_ = GetScreenWidth(), H_ = GetScreenHeight(), bx = W_ / 2 - 360, by = H_ / 2 - 190;
