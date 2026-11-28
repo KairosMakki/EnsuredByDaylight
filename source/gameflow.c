@@ -218,6 +218,7 @@ static void updateGame(float dt) {
         if (IsKeyPressed(KEY_P) || IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_THREE)) modal = MO_NONE;
         else if (IsKeyPressed(KEY_ONE)) callTaxi();
         else if (IsKeyPressed(KEY_TWO)) cancelTaxi();
+        else if (IsKeyPressed(KEY_FOUR)) bribeCops();
         return;
     }
     if (modal == MO_SHOP) {
@@ -226,6 +227,9 @@ static void updateGame(float dt) {
         for (int k = 1; k < NW; k++) if (IsKeyPressed(KEY_ONE + k - 1)) buyItem(k);
         if (IsKeyPressed(KEY_EIGHT)) buyItem(8);
         if (IsKeyPressed(KEY_NINE)) buyItem(9);
+        if (IsKeyPressed(KEY_Z)) buyAttachment(0);
+        if (IsKeyPressed(KEY_X)) buyAttachment(1);
+        if (IsKeyPressed(KEY_C)) buyAttachment(2);
         return;
     }
     if (modal == MO_HOUSE) {

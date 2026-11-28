@@ -248,12 +248,29 @@ static int spawnPed(Vector2 p, int kind) {
     }
     return -1;
 }
+/* ---- car classes --------------------------------------------------
+   model 0 sedan, 1 muscle, 2 van, 3 cop interceptor, 4 taxi, 5 pickup,
+   6 sport compact, 7 SUV, 8 muscle coupe (spoiler), 9 stretch limo,
+   10 sport motorcycle, 11 sedan (variant), 12 cruiser motorcycle.
+   Each class has its own top speed, acceleration, handling (steering
+   responsiveness multiplier used by carPhys) and durability (maxHp):
+   bikes are the fastest/most agile but have the least hp and leave
+   their rider far more exposed in a crash; vans/trucks/the limo are
+   slow and sluggish to turn but soak up a lot of punishment. */
+#define NCARMODEL 13
 static int spawnCar(Vector2 p, int dir, int model, int kind) {
-    static const float len[12] = { 40,40,50,42,42, 46,40,52,66,80,26,44 }, wid[12] = { 20,19,24,20,20, 24,19,24,26,26,10,22 }, mx[12] = { 300,400,240,390,300, 300,460,240,210,220,380,280 }, ac[12] = { 240,330,170,340,240, 220,380,170,130,120,300,200 };
+    static const float len[NCARMODEL] = { 40,40,50,42,42, 46,40,52,66,80, 26,44,30 };
+    static const float wid[NCARMODEL] = { 20,19,24,20,20, 24,19,24,26,26, 10,22,12 };
+    static const float mx[NCARMODEL]  = { 300,400,240,390,300, 300,460,240,210,220, 420,280,340 };
+    static const float ac[NCARMODEL]  = { 240,330,170,340,240, 220,380,170,130,120, 420,200,330 };
+    static const float hd[NCARMODEL]  = { 1.0f,1.15f,0.75f,1.1f,1.0f, 0.85f,1.25f,0.8f,0.9f,0.65f, 1.7f,1.0f,1.45f };
+    static const float hp[NCARMODEL]  = { 100,90,150,120,100, 150,80,160,140,170, 45,100,60 };
+    static const bool  bk[NCARMODEL]  = { false,false,false,false,false, false,false,false,false,false, true,false,true };
+    if (model < 0 || model >= NCARMODEL) model = 0;
     Color pal[12] = { {200,40,40,255},{40,90,200,255},{225,225,225,255},{35,35,40,255},{60,160,90,255},{180,180,60,255},{150,70,170,255},{200,120,40,255},{40,170,170,255},{230,120,40,255},{120,90,200,255},{90,110,130,255} };
     for (int i = 0; i < MAXCAR; i++) if (!cars[i].on) {
-        Car *c = &cars[i]; memset(c, 0, sizeof *c); c->on = true; c->p = p; c->dir = dir; c->ang = dir * PI_F / 2; c->kind = kind; c->model = model; c->hp = 100;
-        c->driver = (kind == 2) ? 0 : 2; c->len = len[model]; c->wid = wid[model]; c->maxSpd = mx[model]; c->accel = ac[model];
+        Car *c = &cars[i]; memset(c, 0, sizeof *c); c->on = true; c->p = p; c->dir = dir; c->ang = dir * PI_F / 2; c->kind = kind; c->model = model;
+        c->driver = (kind == 2) ? 0 : 2; c->len = len[model]; c->wid = wid[model]; c->maxSpd = mx[model]; c->accel = ac[model]; c->handling = hd[model]; c->maxHp = hp[model]; c->hp = c->maxHp; c->bike = bk[model];
         c->col = pal[ri(0, 11)]; if (model == 3) c->col = (Color){ 235, 235, 240, 255 }; if (model == 4) c->col = (Color){ 240, 200, 30, 255 }; if (model == 1) c->col = pal[ri(0, 1) ? 0 : 6];
         if (kind == 1) { c->maxSpd *= 0.82f; c->accel *= 0.80f; } /* cop cars: slightly slower so they can be escaped */
         return i;

@@ -202,7 +202,7 @@ static void updAlly(int i, float dt) {
     if (tgt >= 0 && bd < 420 && q->cd <= 0) {
         int w = q->wep < 1 ? 2 : q->wep;
         q->cd = 1.0f / (W[w].rate * 0.5f) + rf(0, 0.25f);
-        fireBullet(q->p, q->ang, w, 2, 0.7f, 0.9f);
+        fireBullet(q->p, q->ang, w, 2, 0.7f, 0.9f, 1.f);
     }
 }
 static Vector2 foeTarget(const Ped *q) {
@@ -473,14 +473,20 @@ static void drawModal(void) {
         snprintf(b, sizeof b, "You carry %d medkit(s). Press H in a fight to use one.", pl.medkits); DrawText(b, bx + 24, by + 180, 18, (Color){ 200, 255, 220, 255 });
         DrawText("[ESC] / [E] leave", bx + 24, by + 260, 16, (Color){ 170, 170, 180, 255 });
     } else if (modal == MO_SHOP) {
-        int bw = 640, bx = (W_ - bw) / 2, by = H_ / 2 - 230; DrawRectangle(bx, by, bw, 460, (Color){ 12, 14, 20, 240 }); DrawRectangleLinesEx((Rectangle){ (float)bx, (float)by, (float)bw, 460 }, 2, (Color){ 80, 220, 110, 255 });
+        int bw = 640, bx = (W_ - bw) / 2, by = H_ / 2 - 260; DrawRectangle(bx, by, bw, 520, (Color){ 12, 14, 20, 240 }); DrawRectangleLinesEx((Rectangle){ (float)bx, (float)by, (float)bw, 520 }, 2, (Color){ 80, 220, 110, 255 });
         DrawText("ARMS & SUPPLY", bx + 20, by + 14, 28, (Color){ 120, 240, 150, 255 }); char b[160]; snprintf(b, sizeof b, "Cash: $%d", pl.money); DrawText(b, bx + bw - 170, by + 20, 22, WHITE);
-        for (int k = 1; k < NW; k++) { snprintf(b, sizeof b, "[%d] %s  -  %s", k, W[k].name, pl.own[k] ? "ammo" : "buy"); DrawText(b, bx + 24, by + 76 + (k - 1) * 40, 20, WHITE); snprintf(b, sizeof b, "$%d  (+%d rounds $%d)", priced(pl.own[k] ? W[k].ammoP : W[k].price), W[k].ammoN, priced(W[k].ammoP)); DrawText(b, bx + 380, by + 78 + (k - 1) * 40, 16, (Color){ 255, 220, 120, 255 }); }
+        for (int k = 1; k < NW; k++) { bool sel = (pl.wep == k); snprintf(b, sizeof b, "%s[%d] %s  -  %s", sel ? "> " : "", k, W[k].name, pl.own[k] ? "ammo" : "buy"); DrawText(b, bx + 24, by + 76 + (k - 1) * 40, 20, sel ? (Color){ 255, 230, 140, 255 } : WHITE); snprintf(b, sizeof b, "$%d  (+%d rounds $%d)", priced(pl.own[k] ? W[k].ammoP : W[k].price), (int)(W[k].ammoN * (pl.extMag[k] ? 1.5f : 1.f)), priced(W[k].ammoP)); DrawText(b, bx + 380, by + 78 + (k - 1) * 40, 16, (Color){ 255, 220, 120, 255 }); }
         snprintf(b, sizeof b, "[8] Body armor  $%d", priced(300)); DrawText(b, bx + 24, by + 76 + 6 * 40, 20, WHITE); snprintf(b, sizeof b, "[9] Medkit  $%d  (use with H)", priced(120)); DrawText(b, bx + 24, by + 76 + 7 * 40, 20, WHITE);
         drawRepLine(bx + 24, by + 46);
-        DrawText("[ESC] / [E] leave", bx + 24, by + 420, 16, (Color){ 170, 170, 180, 255 });
+        if (attachAvailable(pl.wep)) {
+            snprintf(b, sizeof b, "Attachments for your equipped %s:", W[pl.wep].name); DrawText(b, bx + 24, by + 76 + 8 * 40 - 4, 15, (Color){ 180, 220, 255, 255 });
+            DrawText(pl.extMag[pl.wep] ? "[Z] Extended mag - fitted" : "[Z] Extended mag", bx + 24, by + 76 + 8 * 40 + 16, 16, pl.extMag[pl.wep] ? (Color){ 120, 255, 160, 255 } : WHITE);
+            DrawText(pl.suppr[pl.wep] ? "[X] Suppressor - fitted" : "[X] Suppressor", bx + 260, by + 76 + 8 * 40 + 16, 16, pl.suppr[pl.wep] ? (Color){ 120, 255, 160, 255 } : WHITE);
+            DrawText(pl.sight[pl.wep] ? "[C] Laser sight - fitted" : "[C] Laser sight", bx + 24, by + 76 + 8 * 40 + 36, 16, pl.sight[pl.wep] ? (Color){ 120, 255, 160, 255 } : WHITE);
+        } else DrawText("Equip a firearm (press 1-4) to see its attachments.", bx + 24, by + 76 + 8 * 40 - 4, 15, (Color){ 150, 150, 160, 255 });
+        DrawText("[ESC] / [E] leave", bx + 24, by + 480, 16, (Color){ 170, 170, 180, 255 });
     } else if (modal == MO_PHONE) {
-        int bw = 450, bx = W_ - bw - 30, by = H_ / 2 - 170; DrawRectangle(bx, by, bw, 340, (Color){ 12, 14, 22, 240 }); DrawRectangleLinesEx((Rectangle){ (float)bx, (float)by, (float)bw, 340 }, 2, (Color){ 120, 200, 255, 255 });
+        int bw = 450, bh = 400, bx = W_ - bw - 30, by = H_ / 2 - bh / 2; DrawRectangle(bx, by, bw, bh, (Color){ 12, 14, 22, 240 }); DrawRectangleLinesEx((Rectangle){ (float)bx, (float)by, (float)bw, (float)bh }, 2, (Color){ 120, 200, 255, 255 });
         DrawText("PHONE", bx + 20, by + 14, 26, (Color){ 120, 220, 255, 255 });
         const char *ts = "No taxi on the way";
         if (taxiLive()) { Car *c = &cars[taxiI]; ts = c->driver == 1 ? "Taxi: you're riding" : c->ap == 1 ? "Taxi: on its way to you" : c->ap == 2 ? "Taxi: driving you" : "Taxi: waiting for a call"; }
@@ -488,8 +494,13 @@ static void drawModal(void) {
         { char tb[80]; snprintf(tb, sizeof tb, "[1] Call a taxi   (about $%d + distance)", priced(20)); DrawText(tb, bx + 20, by + 100, 20, WHITE); }
         DrawText("[2] Cancel taxi", bx + 20, by + 140, 20, WHITE);
         DrawText("[3] Hang up", bx + 20, by + 180, 20, WHITE);
-        DrawText(wpSet ? "Waypoint: set (M to change it)" : "No waypoint. Open the map (M) and click.", bx + 20, by + 232, 14, (Color){ 200, 200, 210, 255 });
-        DrawText("Get in the taxi (F) and it drives you there.", bx + 20, by + 256, 14, (Color){ 200, 200, 210, 255 });
+        { bool wanted = stars() > 0 || pl.heat > 0; char tb[96];
+          if (wanted) snprintf(tb, sizeof tb, "[4] Bribe the cops  -  $%d  (~%d%% to work)", (int)bribeCost(), (int)roundf(bribeChance() * 100));
+          else snprintf(tb, sizeof tb, "[4] Bribe the cops  -  no heat to shake off");
+          DrawText(tb, bx + 20, by + 216, 18, wanted ? (Color){ 255, 210, 120, 255 } : GRAY); }
+        DrawText("Costs cash either way. Fail and the heat gets worse.", bx + 20, by + 240, 14, (Color){ 190, 190, 200, 255 });
+        DrawText(wpSet ? "Waypoint: set (M to change it)" : "No waypoint. Open the map (M) and click.", bx + 20, by + 292, 14, (Color){ 200, 200, 210, 255 });
+        DrawText("Get in the taxi (F) and it drives you there.", bx + 20, by + 316, 14, (Color){ 200, 200, 210, 255 });
     } else if (modal == MO_HOUSE) {
         int bw = 640, bh = 340, bx = (W_ - bw) / 2, by = H_ / 2 - bh / 2; char hb[200]; bool cops = stars() > 0;
         DrawRectangle(bx, by, bw, bh, (Color){ 12, 16, 26, 242 }); DrawRectangleLinesEx((Rectangle){ (float)bx, (float)by, (float)bw, (float)bh }, 2, (Color){ 130, 190, 255, 255 });

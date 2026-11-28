@@ -26,7 +26,7 @@ static void carPhys(Car *c, float thr, float str, bool hb, float dt) {
     vf -= vf * 0.45f * dt; if (fabsf(thr) < .01f) vf -= vf * 0.9f * dt;
     { float mxs = c->flat ? c->maxSpd * 0.55f : c->maxSpd; vf = clampf(vf, -mxs * 0.4f, mxs); }
     vs -= vs * clampf((hb ? 1.2f : 8.0f) * dt, 0, 1); if (hb) vf -= vf * 2.0f * dt;
-    c->ang += str * clampf(fabsf(vf) / 90.f, 0, 1) * 2.6f * (vf < 0 ? -1.f : 1.f) * dt;
+    c->ang += str * clampf(fabsf(vf) / 90.f, 0, 1) * 2.6f * c->handling * (vf < 0 ? -1.f : 1.f) * dt;
     f = vang(c->ang); s = V(-f.y, f.x);
     c->v = vadd(vmul(f, vf), vmul(s, vs)); c->speed = vf;
     c->p = vadd(c->p, vmul(c->v, dt));

@@ -45,8 +45,12 @@ static void playerFire(void) {
         sfxAt(SFX_PUNCH, pl.p, 0.8f); sparks(vadd(pl.p, vmul(f, 18)), 2); return;
     }
     if (pl.ammo[w] <= 0) { pl.cd = 0.3f; return; }
-    pl.ammo[w]--; pl.cd = 1.0f / wp->rate; fireBullet(pl.p, pl.ang, w, 0, 1, 1); if (wp->kind != 2) shake = fmaxf(shake, wp->kind == 1 ? 7 : 2);
-    for (int i = 0; i < MAXPED; i++) { Ped *q = &peds[i]; if (q->on && !q->dead && q->kind == P_COP && vdist(q->p, pl.p) < 450 && wp->kind != 2) addHeat(0.03f); }
+    float spreadScale = pl.sight[w] ? 0.45f : 1.f;        /* laser/sight: tighter grouping */
+    float dmgScale = pl.suppr[w] ? 0.85f : 1.f;            /* suppressor: a little less punch */
+    float hearRange = pl.suppr[w] ? 180.f : 450.f;         /* suppressor: cops only notice up close */
+    float heatPerShot = (pl.suppr[w] ? 0.008f : 0.03f);
+    pl.ammo[w]--; pl.cd = 1.0f / wp->rate; fireBullet(pl.p, pl.ang, w, 0, dmgScale, 1, spreadScale); if (wp->kind != 2) shake = fmaxf(shake, (wp->kind == 1 ? 7 : 2) * (pl.suppr[w] ? 0.4f : 1.f));
+    for (int i = 0; i < MAXPED; i++) { Ped *q = &peds[i]; if (q->on && !q->dead && q->kind == P_COP && vdist(q->p, pl.p) < hearRange && wp->kind != 2) addHeat(heatPerShot); }
 }
 /* ---- weapon wheel: hold Q, point the mouse at a slice, release to equip.
    Time slows while the wheel is open. Fists are always on the wheel. */

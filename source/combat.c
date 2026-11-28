@@ -49,13 +49,13 @@ static void hitPed(int i, float d, Vector2 dir, bool byP) {
 static void wreckCar(int i);
 static void carDamage(int i, float d, bool byP) {
     Car *c = &cars[i]; if (!c->on || c->wreck) return; c->hp -= d;
-    if (c->driver == 1) hurtPlayer(d * 0.2f);
+    if (c->driver == 1) hurtPlayer(d * (c->bike ? 0.5f : 0.2f)); /* a bike's rider has no bodywork between them and the impact */
     if (byP && c->kind == 1) addHeat(0.3f);
     if (c->hp <= 0) wreckCar(i);
 }
 static void wreckCar(int i) {
     Car *c = &cars[i]; if (c->wreck) return; c->wreck = true; c->wreckT = 0; c->hp = 0;
-    if (c->driver == 1) { pl.car = -1; pl.p = vadd(c->p, V(0, 24)); hurtPlayer(35); }
+    if (c->driver == 1) { pl.car = -1; pl.p = vadd(c->p, V(0, 24)); hurtPlayer(c->bike ? 55 : 35); }
     c->driver = 0; c->mode = 2; c->col = (Color){ 30, 28, 26, 255 };
     explode(c->p, 80, 90, 0);
 }
@@ -79,10 +79,10 @@ static void hurtPlayer(float d) {
         failMission("You got wasted.");
     }
 }
-static void fireBullet(Vector2 o, float ang, int w, int owner, float dmgScale, float spdScale) {
+static void fireBullet(Vector2 o, float ang, int w, int owner, float dmgScale, float spdScale, float spreadScale) {
     const Weapon *wp = &W[w];
     for (int k = 0; k < wp->pellets; k++) for (int i = 0; i < MAXBUL; i++) if (!bul[i].on) {
-        float a = ang + rf(-1, 1) * wp->spread; Vector2 d = vang(a);
+        float a = ang + rf(-1, 1) * wp->spread * spreadScale; Vector2 d = vang(a);
         bul[i] = (Bullet){ vadd(o, vmul(d, 14)), vmul(d, wp->spd * spdScale), wp->range / (wp->spd * spdScale), wp->dmg * dmgScale, owner, wp->kind, true }; break;
     }
     sfxAt(WSFX[w], o, owner == 0 ? 1.f : .5f);

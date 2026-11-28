@@ -37,7 +37,7 @@ static void updPed(int i, float dt) {
         q->ang = atan2f(d.y, d.x);
         bool los = losClear(q->p, tg);
         if (dg > range || !los) { mv = d; sp = 105; } else if (dg < 90) { mv = vmul(d, -1); sp = 70; } else { mv = V(-d.y, d.x); if ((i & 1)) mv = vmul(mv, -1); sp = 35; }
-        if (los && dg < W[w].range * 0.8f && q->cd <= 0) { q->cd = 1.0f / (W[w].rate * 0.45f) + rf(0, 0.35f); fireBullet(q->p, q->ang, w, 1, 0.45f, 0.75f); }
+        if (los && dg < W[w].range * 0.8f && q->cd <= 0) { q->cd = 1.0f / (W[w].rate * 0.45f) + rf(0, 0.35f); fireBullet(q->p, q->ang, w, 1, 0.45f, 0.75f, 1.f); }
     } else if (q->flee > 0) {
         q->flee -= dt; Vector2 d = vnorm(vsub(q->p, pl.p)); if (vlen(d) < .01f) d = vang(rf(0, 6.28f)); mv = d; sp = 165; q->ang = atan2f(d.y, d.x);
         if (q->hostile) { q->flee = 0; }

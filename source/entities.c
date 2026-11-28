@@ -32,7 +32,7 @@
    This is a unity build (see main.c): nearly every later module uses
    these globals directly, so this file is a dependency of almost
    everything compiled after it. */
-typedef struct { Vector2 p, v; float ang, hp, speed, t, stuck, wreckT, accel, maxSpd, len, wid; int driver, kind, dir, mode, nd, inter, model; bool on, wreck, keep; Color col; int ap, fare; bool block, flat; } Car;
+typedef struct { Vector2 p, v; float ang, hp, speed, t, stuck, wreckT, accel, maxSpd, len, wid, handling, maxHp; int driver, kind, dir, mode, nd, inter, model; bool on, wreck, keep, bike; Color col; int ap, fare; bool block, flat; } Car;
 typedef struct { Vector2 p, v; float hp, ang, t, cd, flee, deadT, wakeDist; bool on, dead, hostile, mission, wake, named, sj, escort, ally; int kind, wep, dir; uint32_t talk; Color shirt; char name[40]; } Ped;
 typedef struct { Vector2 p, v; float life, dmg; int owner, kind; bool on; } Bullet;
 typedef struct { Vector2 p, v; float life, max, size; Color c; int type; bool on; } Part;
@@ -54,7 +54,10 @@ static const Weapon W[NW] = {
     {"Arson Kit",45,1.3f,420,0,1,0,300,4,80,380,2},
     {"Total Loss RPG",160,0.7f,560,0.01f,1,0,3500,3,300,700,1}
 };
-static struct { Vector2 p; float ang, hp, armor, cd, heat, hurt, respawn, unseen; int money, wep, car; int ammo[NW]; bool own[NW]; int kills; int medkits; float healT, healLast; int molotovs, grenades, smokeBombs; } pl;
+static struct { Vector2 p; float ang, hp, armor, cd, heat, hurt, respawn, unseen; int money, wep, car; int ammo[NW]; bool own[NW]; int kills; int medkits; float healT, healLast; int molotovs, grenades, smokeBombs;
+    /* weapon attachments, per weapon slot: extended mag (+carry per restock),
+       suppressor (less heat/noise, slight damage trade-off), sight (tighter spread) */
+    bool extMag[NW], suppr[NW], sight[NW]; } pl;
 static int invSuspicion = 0, invPed = -1, propertyB = -1;
 static float incomeBank = 0;
 

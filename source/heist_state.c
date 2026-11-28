@@ -171,7 +171,7 @@ static void spawners(float dt) {
     int nc = 0, np = 0; for (int i = 0; i < MAXCAR; i++) if (cars[i].on && cars[i].kind == 0 && !cars[i].keep) nc++; for (int i = 0; i < MAXPED; i++) if (peds[i].on && peds[i].kind == P_CIV) np++;
     for (int i = 0; i < MAXCAR; i++) { Car *c = &cars[i]; if (!c->on || c->keep || c->driver == 1) continue; float d = vdist(c->p, pl.p); if ((d > 1500 && !c->wreck) || (c->kind == 1 && stars() == 0 && d > 650 && !onScreenish(c->p, 60))) c->on = false; }
     for (int i = 0; i < MAXPED; i++) { Ped *q = &peds[i]; if (!q->on || q->mission) continue; float d = vdist(q->p, pl.p); if (d > 1300 || (q->kind == P_COP && stars() == 0 && d > 600 && !onScreenish(q->p, 40))) q->on = false; }
-    if (nc < 44) { float a = rf(0, 6.28f), r = rf(750, 1250); Vector2 p = vadd(pl.p, vmul(vang(a), r)), sp; int d; if (!onScreenish(p, 100) && laneSpot((int)(p.x / TILE), (int)(p.y / TILE), (int)rnd(), &sp, &d)) { bool ok = true; for (int i = 0; i < MAXCAR; i++) if (cars[i].on && vdist(cars[i].p, sp) < 70) ok = false; if (ok) { static const int TM[19] = { 0,0,0,0,0,2,2,1,4,5,5,6,6,7,8,9,10,10,11 }; int mdl = TM[ri(0, 18)]; int ci = spawnCar(sp, d, mdl, 0); if (ci >= 0) cars[ci].mode = 0; } } }
+    if (nc < 44) { float a = rf(0, 6.28f), r = rf(750, 1250); Vector2 p = vadd(pl.p, vmul(vang(a), r)), sp; int d; if (!onScreenish(p, 100) && laneSpot((int)(p.x / TILE), (int)(p.y / TILE), (int)rnd(), &sp, &d)) { bool ok = true; for (int i = 0; i < MAXCAR; i++) if (cars[i].on && vdist(cars[i].p, sp) < 70) ok = false; if (ok) { static const int TM[21] = { 0,0,0,0,0,2,2,1,4,5,5,6,6,7,8,9,10,10,11,10,12 }; int mdl = TM[ri(0, 20)]; int ci = spawnCar(sp, d, mdl, 0); if (ci >= 0) cars[ci].mode = 0; } } }
     if (np < 110) { float a = rf(0, 6.28f), r = rf(520, 1000); Vector2 p = vadd(pl.p, vmul(vang(a), r)); int tx = (int)(p.x / TILE), ty = (int)(p.y / TILE); if (tileAt(tx, ty) == T_SIDE || tileAt(tx, ty) == T_PARK) { Vector2 q = V((tx + .5f) * TILE, (ty + .5f) * TILE); if (!onScreenish(q, 40)) spawnPed(q, P_CIV); } }
 }
 /* ---- police tactics: roadblocks and spike strips ahead of a fleeing driver (4+ stars), a helicopter at 5 stars */
@@ -228,7 +228,7 @@ static void heliUpdate(float dt) {
     heli.v = vadd(heli.v, vmul(vsub(want, heli.v), clampf(1.6f * dt, 0, 1)));
     heli.p = vadd(heli.p, vmul(heli.v, dt)); heli.rot += dt * 30.f; heli.cd -= dt;
     Vector2 ad = vsub(tg, heli.p); heli.ang = atan2f(ad.y, ad.x);
-    if (heli.cd <= 0 && vdist(heli.p, pl.p) < 480) { heli.cd = 0.4f + rf(0, 0.2f); fireBullet(heli.p, heli.ang, 2, 1, 0.45f, 0.8f); }
+    if (heli.cd <= 0 && vdist(heli.p, pl.p) < 480) { heli.cd = 0.4f + rf(0, 0.2f); fireBullet(heli.p, heli.ang, 2, 1, 0.45f, 0.8f, 1.f); }
 }
 static void copManager(float dt) {
     int sc = stars(); copT -= dt;
@@ -250,5 +250,40 @@ static void copManager(float dt) {
         copT = 0.2f; float a = rf(0, 6.28f), r = rf(750, 1100); Vector2 p = vadd(pl.p, vmul(vang(a), r)), sp; int d;
         if (!onScreenish(p, 100) && laneSpot((int)(p.x / TILE), (int)(p.y / TILE), (int)rnd(), &sp, &d)) { int ci = spawnCar(sp, d, 3, 1); if (ci >= 0) { cars[ci].mode = 0; cars[ci].speed = 120; copT = 2.0f; } }
     }
+}
+/* ---- police bribery --------------------------------------------------
+   A one-shot gamble, not a guaranteed way to lose the cops: cost and risk
+   both scale with the wanted level. Odds get better with reputation (a
+   trusted fixer's bribe is believable; a menace's isn't) and with Hale's
+   protection; they get worse at HUNTED (daylight has eyes on you even
+   among the cops). On success the heat clears outright. On failure the
+   money is gone anyway (word got back to the wrong desk) and it actively
+   makes things worse -- more heat, and an extra patrol car if any are
+   still missing -- so spamming it isn't a free reroll. */
+static float bribeCost(void) { return (float)priced((int)(380 + pl.heat * 420)); }
+static float bribeChance(void) {
+    int sc = stars(); if (sc <= 0) return 1.f;
+    float base = 0.80f - sc * 0.115f;                 /* 5 stars -> ~22% before modifiers */
+    base += rep * 0.0015f;                            /* trusted fixers get better odds, menaces worse */
+    if (HALE_PROT) base += 0.12f;
+    if (HUNTED) base -= 0.18f;
+    return clampf(base, 0.05f, 0.9f);
+}
+static bool bribeCops(void) {
+    if (stars() <= 0 && pl.heat <= 0) { pushMsg("No heat to shake off."); return false; }
+    int cost = (int)bribeCost();
+    if (pl.money < cost) { pushMsg("Not enough cash to make it worth their while."); return false; }
+    pl.money -= cost;
+    if (rf(0, 1) < bribeChance()) {
+        pl.heat = 0; pl.unseen = 0; sfxUI(SFX_CASH, 0.9f);
+        pushMsgf("Paid off the right desk sergeant for $%d. The heat's gone.", cost);
+        return true;
+    }
+    pl.heat = fminf(12.f, pl.heat + 2.2f); pl.unseen = 0;
+    pushMsgf("They took the $%d and called it in anyway. Heat's worse now.", cost);
+    int have = 0; for (int i = 0; i < MAXCAR; i++) if (cars[i].on && cars[i].kind == 1 && !cars[i].wreck && cars[i].driver == 2) have++;
+    if (have < 4) { float a = rf(0, 6.28f), r = rf(650, 950); Vector2 p = vadd(pl.p, vmul(vang(a), r)), sp; int d;
+        if (!onScreenish(p, 100) && laneSpot((int)(p.x / TILE), (int)(p.y / TILE), (int)rnd(), &sp, &d)) { int ci = spawnCar(sp, d, 3, 1); if (ci >= 0) { cars[ci].mode = 0; cars[ci].speed = 140; } } }
+    return false;
 }
 

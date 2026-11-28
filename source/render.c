@@ -18,7 +18,21 @@
    composition, since the heist interior/exterior views share that draw
    path. Depends on: entities.c/world.c for the data being drawn,
    math_util.c (shade). */
+static void drawBike(const Car *c) {
+    float deg = c->ang * RAD2DEG; Vector2 f = vang(c->ang), s = V(-f.y, f.x);
+    DrawCircleV(vadd(c->p, vmul(f, c->len * .36f)), c->wid * .4f, (Color){ 0, 0, 0, 160 });
+    DrawCircleV(vsub(c->p, vmul(f, c->len * .36f)), c->wid * .4f, (Color){ 0, 0, 0, 160 });
+    DrawRectanglePro((Rectangle){ c->p.x + 2, c->p.y + 2, c->len * .78f, c->wid * .5f }, V(c->len * .39f, c->wid * .25f), deg, (Color){ 0, 0, 0, 70 });
+    DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .78f, c->wid * .5f }, V(c->len * .39f, c->wid * .25f), deg, c->col);
+    if (c->wreck) { DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .5f, c->wid * .4f }, V(c->len * .25f, c->wid * .2f), deg, (Color){ 15, 15, 15, 255 }); return; }
+    DrawCircleV(vadd(c->p, vmul(f, c->len * .36f)), 3, (Color){ 20, 20, 20, 255 });
+    DrawCircleV(vsub(c->p, vmul(f, c->len * .36f)), 3, (Color){ 20, 20, 20, 255 });
+    DrawCircleV(vadd(c->p, vmul(f, c->len * .5f - 1)), 1.8f, (Color){ 255, 245, 190, 255 });
+    DrawCircleV(vsub(c->p, vmul(f, c->len * .5f - 1)), 1.6f, (Color){ 200, 30, 30, 255 });
+    (void)s;
+}
 static void drawCar(const Car *c) {
+    if (c->bike) { drawBike(c); return; }
     float deg = c->ang * RAD2DEG; Vector2 f = vang(c->ang), s = V(-f.y, f.x), o = V(c->len / 2, c->wid / 2);
     DrawRectanglePro((Rectangle){ c->p.x + 3, c->p.y + 3, c->len, c->wid }, o, deg, (Color){ 0, 0, 0, 80 });
     DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len, c->wid }, o, deg, c->col);

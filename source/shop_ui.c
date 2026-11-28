@@ -39,10 +39,27 @@ static bool buyItem(int key) {
         if (pl.money < pr) { pushMsg("Not enough cash."); return false; }
         pl.money -= pr; pl.medkits += (key == 1 ? 1 : 3); sfxUI(SFX_CASH, 0.8f); return true;
     }
-    if (key >= 1 && key < NW) { pr = priced(pl.own[key] ? W[key].ammoP : W[key].price); if (pl.money < pr) { pushMsg("Not enough cash."); return false; } pl.money -= pr; pl.own[key] = true; pl.ammo[key] += W[key].ammoN; sfxUI(SFX_CASH, 0.8f); return true; }
+    if (key >= 1 && key < NW) { pr = priced(pl.own[key] ? W[key].ammoP : W[key].price); if (pl.money < pr) { pushMsg("Not enough cash."); return false; } pl.money -= pr; pl.own[key] = true; pl.ammo[key] += (int)(W[key].ammoN * (pl.extMag[key] ? 1.5f : 1.f)); sfxUI(SFX_CASH, 0.8f); return true; }
     if (key == 8) pr = priced(300); else if (key == 9) pr = priced(120); else return false;
     if (pl.money < pr) { pushMsg("Not enough cash."); return false; }
     pl.money -= pr; if (key == 8) pl.armor = 100; else pl.medkits++; sfxUI(SFX_CASH, 0.8f); return true;
+}
+/* ---- weapon attachments ---------------------------------------------
+   Bought for the currently-equipped weapon (pl.wep); bullet weapons only
+   (fists/arson/RPG have nothing to mount one on). which: 0 extended mag
+   (+50% ammo per restock from here on), 1 suppressor (quieter, less heat,
+   a little less damage), 2 sight/laser (tighter spread). Each weapon
+   tracks its own attachments independently. */
+static bool attachAvailable(int w) { return w > 0 && w < NW && W[w].kind == 0; }
+static bool buyAttachment(int which) {
+    int w = pl.wep; if (!attachAvailable(w) || !pl.own[w]) { pushMsg("Equip an owned firearm first."); return false; }
+    bool *flag = which == 0 ? &pl.extMag[w] : which == 1 ? &pl.suppr[w] : &pl.sight[w];
+    if (*flag) { pushMsg("Already fitted."); return false; }
+    int base = W[w].price; int pr = priced(which == 0 ? base / 4 + 60 : which == 1 ? base / 3 + 120 : base / 3 + 150);
+    if (pl.money < pr) { pushMsg("Not enough cash."); return false; }
+    pl.money -= pr; *flag = true; sfxUI(SFX_CASH, 0.8f);
+    pushMsgf("%s fitted to the %s.", which == 0 ? "Extended mag" : which == 1 ? "Suppressor" : "Laser sight", W[w].name);
+    return true;
 }
 static int wrapRun(const char *t, int x, int y, int maxw, int fs, Color c, bool draw) {
     char line[400]; line[0] = 0; int ll = 0, yy = y, lines = 0; const char *p = t; char word[64], test[400];
