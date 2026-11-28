@@ -1,0 +1,119 @@
+name: Build on tag
+
+# Only runs when a tag is pushed (e.g. `git tag v1.0.0 && git push --tags`).
+# Builds the game for Linux, Windows and macOS and uploads each binary as a
+# workflow run artifact. See docs/BUILDING.md for the equivalent manual
+# build commands this mirrors.
+on:
+  push:
+    tags:
+    - "v*"
+
+  # Allow manually triggering a build from the Actions tab too, without
+  # needing to push a tag, for testing the workflow itself.
+  workflow_dispatch:
+
+env:
+  # Pin the raylib version/ref built from source on Linux. Bump this when
+  # you want to pick up a newer raylib.
+  RAYLIB_REF: "5.5"
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install build dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+        cmake \
+        libasound2-dev libxrandr-dev libxinerama-dev \
+        libxcursor-dev libxi-dev libgl1-mesa-dev libglu1-mesa-dev
+
+    - name: Cache raylib build
+      id: raylib-cache
+      uses: actions/cache@v4
+      with:
+          path: raylib-src
+          key: raylib-linux-${{ env.RAYLIB_REF }}
+
+    - name: Build raylib (static)
+      if: steps.raylib-cache.outputs.cache-hit != 'true'
+      run: |
+        git clone --branch ${{ env.RAYLIB_REF }} --depth 1 \
+        https://github.com/raysan5/raylib.git raylib-src
+        cmake -S raylib-src -B raylib-src/build \
+        -DCMAKE_BUILD_TYPE=Release -DBUILD_EXAMPLES=OFF -DPLATFORM=Desktop
+        cmake --build raylib-src/build -j"$(nproc)"
+
+    - name: Build game
+      run: |
+        mkdir -p dist
+        gcc source/main.c -o dist/ensured-by-daylight \
+        -Iraylib-src/src -Isource \
+        -Lraylib-src/build/raylib -lraylib \
+        -lm -lpthread -ldl -lrt -lX11 \
+        -static-libgcc -O2 -s
+
+    - uses: actions/upload-artifact@v4
+      with:
+          name: ensured-by-daylight-linux-x86_64
+          path: dist/ensured-by-daylight
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up MSYS2 (mingw-w64 toolchain + raylib)
+      uses: msys2/setup-msys2@v2
+      with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-raylib
+
+    - name: Build game (statically linked)
+      run: |
+        mkdir -p dist
+        gcc source/main.c -o dist/EnsuredByDaylight.exe \
+        -Isource \
+        -lraylib -lopengl32 -lgdi32 -lwinmm -lole32 -luuid -lcomdlg32 \
+        -static -static-libgcc -static-libstdc++ -mwindows -O2 -s
+
+    - uses: actions/upload-artifact@v4
+      with:
+          name: ensured-by-daylight-windows-x86_64
+          path: dist/EnsuredByDaylight.exe
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install raylib
+      run: brew install raylib
+
+    - name: Build game
+      run: |
+        mkdir -p dist
+        gcc source/main.c -o dist/ensured-by-daylight \
+        -Isource \
+        -lraylib -lm \
+        -framework IOKit -framework Cocoa -framework OpenGL \
+        -O2
+
+    - uses: actions/upload-artifact@v4
+      with:
+          name: ensured-by-daylight-macos
+          path: dist/ensured-by-daylight
+          if-no-files-found: error
