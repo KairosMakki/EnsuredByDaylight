@@ -40,6 +40,8 @@ static inline void DrawCircleGradientV(Vector2 center, float radius, Color inner
 #define MH 256
 #define MAXB 2200        /* max buildings (world.c's bl[]) */
 #define MAXCAR 140       /* max simultaneous cars (cars.c/entities.c) */
+#define MAXDENT 5        /* max impact dents remembered per car (entities.c's
+                             Car.dent[]/combat.c's addDent, drawn in render.c) */
 #define MAXPED 360       /* max simultaneous peds */
 #define MAXBUL 320       /* max simultaneous bullets */
 #define MAXPAR 2200      /* max simultaneous particles (blood/sparks/smoke/flame) */

@@ -300,7 +300,7 @@ static void updateGame(float dt) {
     updBullets(dt); heistUpdate(dt);
     for (int i = 0; i < MAXFZ; i++) if (fz[i].on) { FireZ *f = &fz[i]; f->t -= dt; if (f->t <= 0) { f->on = false; continue; } igniteBuildingAt(f->p); for (int k = 0; k < 2; k++) flameAt(vadd(f->p, V(rf(-f->r, f->r) * .7f, rf(-f->r, f->r) * .7f)));
         for (int k = 0; k < MAXPED; k++) if (peds[k].on && !peds[k].dead && vdist(peds[k].p, f->p) < f->r) { hitPed(k, 28 * dt, V(0, 0), true); peds[k].flee = 4; }
-        for (int k = 0; k < MAXCAR; k++) if (cars[k].on && !cars[k].wreck && vdist(cars[k].p, f->p) < f->r) carDamage(k, 14 * dt, true);
+        for (int k = 0; k < MAXCAR; k++) if (cars[k].on && !cars[k].wreck && vdist(cars[k].p, f->p) < f->r) carDamageAt(k, 14 * dt, true, f->p);
         if (pl.car < 0 && vdist(pl.p, f->p) < f->r) hurtPlayer(22 * dt); }
     for (int i = 0; i < nb; i++) if (bl[i].burning) { Building *b = &bl[i]; b->fireT += dt; if (rnd() % 60 == 0) sfxAt(SFX_CRACKLE, V((b->x + b->w * .5f) * TILE, (b->y + b->h * .5f) * TILE), 0.6f); if (vdist(V((b->x + b->w * .5f) * TILE, (b->y + b->h * .5f) * TILE), pl.p) < 900) for (int k = 0; k < 2; k++) { Vector2 p = V((b->x + rf(0, 1) * b->w) * TILE, (b->y + rf(0, 1) * b->h) * TILE); flameAt(p); if (rnd() % 2) smokeAt(p); } if (b->fireT > 120) { b->burning = false; b->burnt = true; if (b->insured && !b->claimPaid) { pl.money += b->policyPayout; b->claimPaid = true; b->insured = false; invSuspicion += 20; if (invSuspicion > 100) invSuspicion = 100; pushMsg("Insurance payout collected."); sfxUI(SFX_CASH, 0.9f); } } }
      /* insurance fraud economy: owned properties earn income; suspicion rises near fires */

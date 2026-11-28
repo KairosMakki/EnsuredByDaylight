@@ -32,7 +32,13 @@
    This is a unity build (see main.c): nearly every later module uses
    these globals directly, so this file is a dependency of almost
    everything compiled after it. */
-typedef struct { Vector2 p, v; float ang, hp, speed, t, stuck, wreckT, accel, maxSpd, len, wid, handling, maxHp; int driver, kind, dir, mode, nd, inter, model; bool on, wreck, keep, bike; Color col; int ap, fare; bool block, flat; } Car;
+/* dent[]/dentSev[]/dentN: a small ring buffer of impact locations (in the car's own
+   length/width local space, so they rotate and ride along with the body) plus how hard
+   each one hit (0..1). dentN counts every dent ever registered (not capped at MAXDENT),
+   so `dentN % MAXDENT` is always the next slot to (re)write -- see combat.c's addDent
+   and render.c's drawCar/drawBike, which only ever read the first min(dentN, MAXDENT). */
+typedef struct { Vector2 p, v; float ang, hp, speed, t, stuck, wreckT, accel, maxSpd, len, wid, handling, maxHp; int driver, kind, dir, mode, nd, inter, model; bool on, wreck, keep, bike; Color col; int ap, fare; bool block, flat;
+    Vector2 dent[MAXDENT]; float dentSev[MAXDENT]; int dentN; } Car;
 /* walk-cycle state shared by peds and the player: `phase` advances with distance actually
    walked (so feet never skate), `amp` eases 0..~1.5 with speed (0 = standing, 1 = stroll/jog,
    >1 = sprint). All-zero is a valid "standing, uninitialised" state, so memset() spawns are fine. */

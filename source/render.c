@@ -46,8 +46,22 @@ static void drawBikeRider(const Car *c) {
     DrawCircleV(vadd(seat, vmul(f, c->len * .26f)), c->wid * .1f, ColorAlpha((Color){ 140, 180, 210, 255 }, 200)); /* visor glint */
     (void)skin;
 }
+/* shared by drawCar/drawBike: the accumulated impact marks, drawn last (local car space ->
+   world) so they read as scuffed paint/body creases on top of everything else. A dent only
+   starts showing once there's some visible damage overall, so a single graze on an otherwise
+   healthy car doesn't look like a hailstorm hit it. */
+static void drawDents(const Car *c, float dr) {
+    if (dr <= .08f) return;
+    Vector2 f = vang(c->ang), s = V(-f.y, f.x); int nd = c->dentN < MAXDENT ? c->dentN : MAXDENT;
+    for (int k = 0; k < nd; k++) {
+        Vector2 dp = vadd(vadd(c->p, vmul(f, c->dent[k].x)), vmul(s, c->dent[k].y)); float sev = c->dentSev[k];
+        DrawEllipse((int)dp.x, (int)dp.y, 3.5f + 3.5f * sev, 2.5f + 2.5f * sev, ColorAlpha(shade(c->col, -70), (int)(150 + 60 * sev)));
+        DrawEllipse((int)(dp.x - 1), (int)(dp.y - 1), 1.3f + sev, 1.f + sev, ColorAlpha(shade(c->col, 55), (int)(90 * sev))); /* a sliver of bare metal catching the light on the crease's high side */
+    }
+}
 static void drawBike(const Car *c) {
     float deg = c->ang * RAD2DEG; Vector2 f = vang(c->ang), s = V(-f.y, f.x);
+    float dr = clampf(1.f - c->hp / c->maxHp, 0.f, 1.f);
     DrawCircleV(vadd(c->p, V(2, 2)), c->wid * .5f, (Color){ 0, 0, 0, 55 });
     DrawCircleV(vadd(c->p, vmul(f, c->len * .36f)), c->wid * .4f, (Color){ 0, 0, 0, 160 });
     DrawCircleV(vsub(c->p, vmul(f, c->len * .36f)), c->wid * .4f, (Color){ 0, 0, 0, 160 });
@@ -58,13 +72,21 @@ static void drawBike(const Car *c) {
     if (c->driver != 0) drawBikeRider(c); /* only an occupied bike (player or NPC) shows a rider -- a parked/empty one stays bare */
     DrawCircleV(vadd(c->p, vmul(f, c->len * .36f)), 3, (Color){ 20, 20, 20, 255 });
     DrawCircleV(vsub(c->p, vmul(f, c->len * .36f)), 3, (Color){ 20, 20, 20, 255 });
-    DrawCircleV(vadd(c->p, vmul(f, c->len * .5f - 1)), 1.8f, (Color){ 255, 245, 190, 255 });
+    bool frontLampOut = dr > .55f && (hsh((int)((uintptr_t)c & 0xFFFF), (int)(((uintptr_t)c >> 16) & 0xFFFF), 707) % 2 == 0);
+    DrawCircleV(vadd(c->p, vmul(f, c->len * .5f - 1)), 1.8f, frontLampOut ? (Color){ 40, 38, 36, 255 } : (Color){ 255, 245, 190, 255 });
     DrawCircleV(vsub(c->p, vmul(f, c->len * .5f - 1)), 1.6f, (Color){ 200, 30, 30, 255 });
+    if (c->flat) { Vector2 fw = vadd(c->p, vmul(f, c->len * .36f)); DrawCircleV(fw, c->wid * .22f, (Color){ 60, 55, 50, 255 }); } /* a flat front tire shows as a squashed, duller front wheel */
+    drawDents(c, dr);
     (void)s;
 }
 static void drawCar(const Car *c) {
     if (c->bike) { drawBike(c); return; }
     float deg = c->ang * RAD2DEG; Vector2 f = vang(c->ang), s = V(-f.y, f.x), o = V(c->len / 2, c->wid / 2); float na = nightAmt();
+    /* dr: 0 = showroom fresh, 1 = about to wreck. Drives every damage-state visual below --
+       crumpled nose, spidered windshield, blown headlight, hanging bumper -- all read off this
+       one ratio so a beat-up muscle car and a beat-up van look equally beat up at equal % hp. */
+    float dr = clampf(1.f - c->hp / c->maxHp, 0.f, 1.f);
+    uint32_t dh = hsh((int)((uintptr_t)c & 0xFFFF), (int)(((uintptr_t)c >> 16) & 0xFFFF), 707); /* stable per-slot pick of which headlight/corner gives out first */
     DrawEllipse((int)(c->p.x + 2), (int)(c->p.y + 2), c->len * .52f, c->wid * .46f, (Color){ 0, 0, 0, 65 });
     DrawRectanglePro((Rectangle){ c->p.x + 3, c->p.y + 3, c->len, c->wid }, o, deg, (Color){ 0, 0, 0, 80 });
     DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len, c->wid }, o, deg, c->col);
@@ -72,15 +94,32 @@ static void drawCar(const Car *c) {
     DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .94f, c->wid * .3f }, V(c->len * .47f, c->wid * .62f), deg, ColorAlpha(shade(c->col, 50), 130));
     DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .94f, c->wid * .16f }, V(c->len * .47f, c->wid * -.42f), deg, ColorAlpha(shade(c->col, -55), 110));
     if (c->wreck) { DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .6f, c->wid * .6f }, V(c->len * .3f, c->wid * .3f), deg, (Color){ 15, 15, 15, 255 }); return; }
+    /* past half damage the nose is visibly caved in, growing with dr; drawn before the glass/
+       trim so the crumple reads as part of the bodywork rather than a decal on top of it */
+    if (dr > .5f) { Vector2 nose = vadd(c->p, vmul(f, c->len * .40f)); float nw = c->len * .18f * dr; DrawRectanglePro((Rectangle){ nose.x, nose.y, nw, c->wid * .88f }, V(nw * .5f, c->wid * .44f), deg, ColorAlpha(shade(c->col, -60), 210)); }
     Color glass = { 30, 40, 55, 255 };
     DrawRectanglePro((Rectangle){ c->p.x - f.x * 2, c->p.y - f.y * 2, c->len * .42f, c->wid * .78f }, V(c->len * .21f, c->wid * .39f), deg, shade(c->col, -45));
     DrawRectanglePro((Rectangle){ c->p.x + f.x * c->len * .2f, c->p.y + f.y * c->len * .2f, c->len * .1f, c->wid * .72f }, V(c->len * .05f, c->wid * .36f), deg, glass);
     DrawRectanglePro((Rectangle){ c->p.x - f.x * 1, c->p.y - f.y * 1, c->len * .14f, c->wid * .2f }, V(c->len * .24f, c->wid * .3f), deg, ColorAlpha(WHITE, 90));
-    /* wheels peeking out at the corners */
-    for (int k = -1; k <= 1; k += 2) for (int j = -1; j <= 1; j += 2) { Vector2 wp = vadd(vadd(c->p, vmul(f, j * c->len * .32f)), vmul(s, k * c->wid * .46f)); DrawRectanglePro((Rectangle){ wp.x, wp.y, c->len * .16f, c->wid * .13f }, V(c->len * .08f, c->wid * .065f), deg, (Color){ 18, 18, 20, 255 }); }
+    /* spiderwebbed windshield once the body's taken a real beating: a few cracks radiating
+       out from the same stable point, longer the worse off the car is */
+    if (dr > .35f) {
+        Vector2 wc = vadd(c->p, vmul(f, c->len * .22f)); int nc = 2 + (int)(dh % 3);
+        for (int k = 0; k < nc; k++) { float a0 = c->ang + (float)k * (2 * PI_F / nc) + 0.3f; Vector2 e = vadd(wc, vmul(V(cosf(a0), sinf(a0)), c->wid * .3f * dr)); DrawLineEx(wc, e, 1.f, ColorAlpha(WHITE, 150)); }
+    }
+    /* wheels peeking out at the corners; a flat tire (see cars.c's Car.flat) shows as one
+       specific, stable corner squashed down to a duller stub */
+    for (int k = -1; k <= 1; k += 2) for (int j = -1; j <= 1; j += 2) {
+        Vector2 wp = vadd(vadd(c->p, vmul(f, j * c->len * .32f)), vmul(s, k * c->wid * .46f));
+        bool flatHere = c->flat && j > 0 && ((dh >> 3) & 1) == (k > 0 ? 1u : 0u);
+        float wh = flatHere ? c->wid * .08f : c->wid * .13f;
+        DrawRectanglePro((Rectangle){ wp.x, wp.y, c->len * .16f, wh }, V(c->len * .08f, wh * .5f), deg, flatHere ? (Color){ 75, 65, 58, 255 } : (Color){ 18, 18, 20, 255 });
+    }
     for (int k = -1; k <= 1; k += 2) {
         Vector2 hpos = vadd(vadd(c->p, vmul(f, c->len / 2 - 1)), vmul(s, k * c->wid * .33f));
-        DrawCircleV(hpos, 2, (Color){ 255, 245, 190, 255 }); if (na > .1f) DrawCircleV(hpos, 5, ColorAlpha((Color){ 255, 240, 180, 255 }, na * 110));
+        bool lampOut = dr > .6f && (dh % 2 == (uint32_t)(k > 0 ? 0 : 1));
+        if (lampOut) DrawCircleV(hpos, 2, (Color){ 40, 38, 36, 255 });
+        else { DrawCircleV(hpos, 2, (Color){ 255, 245, 190, 255 }); if (na > .1f) DrawCircleV(hpos, 5, ColorAlpha((Color){ 255, 240, 180, 255 }, na * 110)); }
         Vector2 tpos = vadd(vsub(c->p, vmul(f, c->len / 2 - 1)), vmul(s, k * c->wid * .33f));
         DrawCircleV(tpos, 1.6f, (Color){ 200, 30, 30, 255 }); if (na > .1f) DrawCircleV(tpos, 3.5f, ColorAlpha((Color){ 220, 30, 30, 255 }, na * 130));
     }
@@ -89,6 +128,10 @@ static void drawCar(const Car *c) {
     if (c->model == 9) for (int k = 0; k < 6; k++) { Vector2 wc = vadd(c->p, vmul(f, c->len * (-.36f + .14f * k))); DrawRectanglePro((Rectangle){ wc.x, wc.y, c->len * .08f, c->wid * .7f }, V(c->len * .04f, c->wid * .35f), deg, (Color){ 40, 50, 70, 255 }); }
     if (c->model == 4) DrawRectanglePro((Rectangle){ c->p.x, c->p.y, 6, 4 }, V(3, 2), deg, (Color){ 30, 30, 30, 255 });
     if (c->kind == 3) DrawRectanglePro((Rectangle){ c->p.x, c->p.y, c->len * .22f, c->wid * .4f }, V(c->len * .11f, c->wid * .2f), deg, (Color){ 255, 255, 255, 255 });
+    /* a rear bumper hanging by a thread once the car's nearly wrecked, swaying a little so it
+       doesn't read as a static decal */
+    if (dr > .78f) { Vector2 tail = vsub(c->p, vmul(f, c->len * .52f)); float sway = sinf((float)GetTime() * 3 + (float)(dh % 100)) * 6; DrawRectanglePro((Rectangle){ tail.x, tail.y, c->len * .16f, c->wid * .22f }, V(c->len * .08f, c->wid * .11f), deg + sway, shade(c->col, -65)); }
+    drawDents(c, dr); /* on top of everything else: scuffed paint/body creases from specific impacts */
 }
 /* ---- walk cycle -------------------------------------------------------
    Top-down, so the "walk" is read from the feet and arms: shoes alternate forward/back along

@@ -84,11 +84,11 @@ static void aiChase(Car *c, Vector2 target, float dt) {
     if (fabsf(c->speed) < 25 && thr != 0) c->stuck += dt; else c->stuck = fmaxf(0, c->stuck - dt);
 }
 static void carPost(int i, float dt) {
-    Car *c = &cars[i]; Vector2 f = vang(c->ang), push = V(0, 0); bool hit = false;
-    for (int k = -1; k <= 1; k += 2) { Vector2 q = vadd(c->p, vmul(f, k * c->len * 0.25f)), q0 = q; if (pushOut(&q, c->wid * 0.52f)) { push = vadd(push, vsub(q, q0)); hit = true; } }
+    Car *c = &cars[i]; Vector2 f = vang(c->ang), push = V(0, 0), hitPt = c->p; bool hit = false;
+    for (int k = -1; k <= 1; k += 2) { Vector2 q = vadd(c->p, vmul(f, k * c->len * 0.25f)), q0 = q; if (pushOut(&q, c->wid * 0.52f)) { push = vadd(push, vsub(q, q0)); hitPt = q0; hit = true; } }
     if (hit) {
         c->p = vadd(c->p, push); Vector2 n = vnorm(push); float vn = vdot(c->v, n);
-        if (vn < 0) { if (-vn > 100) { carDamage(i, -vn * 0.1f, c->driver == 1); sparks(c->p, 5); if (c->driver == 1) shake = fmaxf(shake, 5); } c->v = vsub(c->v, vmul(n, vn * 1.4f)); }
+        if (vn < 0) { if (-vn > 100) { carDamageAt(i, -vn * 0.1f, c->driver == 1, hitPt); sparks(c->p, 5); if (c->driver == 1) shake = fmaxf(shake, 5); } c->v = vsub(c->v, vmul(n, vn * 1.4f)); }
     }
     (void)dt;
 }
@@ -98,7 +98,7 @@ static void carCollisions(void) {
             Vector2 d = vsub(b->p, a->p); float dist = vlen(d), lim = (a->len + b->len) * 0.3f; if (dist >= lim || dist < .01f) continue;
             Vector2 n = vmul(d, 1 / dist); float ov = lim - dist; a->p = vsub(a->p, vmul(n, ov * .5f)); b->p = vadd(b->p, vmul(n, ov * .5f));
             float closing = vdot(vsub(a->v, b->v), n);
-            if (closing > 30) { if (closing > 90) { sfxAt(SFX_CRASH, a->p, clampf(closing / 220.f, 0.2f, 1.f)); sparks(vadd(a->p, vmul(n, lim / 2)), 4); carDamage(i, closing * 0.07f, a->driver == 1); carDamage(j, closing * 0.07f, a->driver == 1); if (a->driver == 1 || b->driver == 1) shake = fmaxf(shake, 6); }
+            if (closing > 30) { if (closing > 90) { Vector2 cp = vadd(a->p, vmul(n, lim / 2)); sfxAt(SFX_CRASH, a->p, clampf(closing / 220.f, 0.2f, 1.f)); sparks(cp, 4); carDamageAt(i, closing * 0.07f, a->driver == 1, cp); carDamageAt(j, closing * 0.07f, a->driver == 1, cp); if (a->driver == 1 || b->driver == 1) shake = fmaxf(shake, 6); }
                 a->v = vsub(a->v, vmul(n, closing * .6f)); b->v = vadd(b->v, vmul(n, closing * .6f));
                 if (a->mode == 0) { a->mode = 2; a->t = 0; } if (b->mode == 0) { b->mode = 2; b->t = 0; } }
         } }
@@ -243,8 +243,12 @@ static void updCars(float dt) {
     for (int i = 0; i < MAXCAR; i++) {
         Car *c = &cars[i]; if (!c->on) continue;
         if (c->wreck) { c->wreckT += dt; if (rnd() % 4 == 0) smokeAt(c->p); if (rnd() % 6 == 0) flameAt(vadd(c->p, V(rf(-8, 8), rf(-5, 5)))); c->v = vmul(c->v, 1 - clampf(3 * dt, 0, 1)); c->p = vadd(c->p, vmul(c->v, dt)); carPost(i, dt); if (c->wreckT > 45 && vdist(c->p, pl.p) > 500 && !c->keep) c->on = false; continue; }
-        if (c->hp < 35 && rnd() % 6 == 0) smokeAt(c->p);
-        if (c->hp < 15) { c->hp -= 6 * dt; if (rnd() % 4 == 0) flameAt(c->p); if (c->hp <= 0) { wreckCar(i); continue; } }
+        /* smoke/fire kick in at a *fraction* of max health, not a flat hp count, so a 45hp
+           bike and a 170hp van hit the same visual damage states at the same relative beating
+           (c->hp<35 used to mean "nearly dead" for a bike but "barely scratched" for a van). */
+        { float dmgR = 1.f - c->hp / c->maxHp;
+          if (dmgR > 0.65f && rnd() % 6 == 0) smokeAt(c->p);
+          if (dmgR > 0.85f) { c->hp -= 6 * dt; if (rnd() % 4 == 0) flameAt(c->p); if (c->hp <= 0) { wreckCar(i); continue; } } }
         c->t += dt;
         if (c->block) { /* parked across the road; the officers get out when you get close, or stand down when the heat is gone */
             carPhys(c, 0, 0, true, dt); carPost(i, dt); c->mode = 2;
