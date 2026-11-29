@@ -95,6 +95,27 @@ static void missionUpdate(float dt) {
         if (blown) { failMission("You were made."); break; }
         if (vdist(pl.p, s->pos) < s->rad) { pprog += dt; if (pprog >= s->count) nextStage(); } else pprog = fmaxf(0, pprog - dt * .5f);
     } break;
+    case S_CHASE: {
+        pprog += dt;
+        if (mcar < 0 || !cars[mcar].on) { failMission("You lost it in traffic."); break; }
+        if (cars[mcar].wreck || cars[mcar].hp < cars[mcar].maxHp * 0.4f || fabsf(cars[mcar].speed) < 15) {
+            cars[mcar].driver = 0; cars[mcar].mode = 2; cars[mcar].kind = 0; nextStage(); break;
+        }
+        if (pprog > s->count) failMission("It got away.");
+    } break;
+    case S_DEFEND: {
+        for (int i = 0; i < MAXPED; i++) if (peds[i].on && peds[i].mission && !peds[i].dead && vdist(peds[i].p, s->pos) < 80) defendHp -= 16 * dt;
+        if (defendHp <= 0) { failMission("The target didn't make it."); break; }
+        int alive = 0; for (int i = 0; i < MAXPED; i++) if (peds[i].on && peds[i].mission && !peds[i].dead) alive++;
+        if (alive == 0) {
+            if (defWaves <= 0) { nextStage(); break; }
+            defWaveT -= dt;
+            if (defWaveT <= 0) { defWaves--; defWaveT = 4.5f;
+                for (int k = 0; k < 3; k++) { Vector2 p = vadd(s->pos, vmul(vang(rf(0, 6.28f)), rf(260, 400))); if (solidPx(p.x, p.y)) continue; int pi = spawnPed(p, P_GANG); if (pi >= 0) { peds[pi].mission = true; peds[pi].wake = true; } }
+                pushMsg("Another wave is closing in.");
+            }
+        }
+    } break;
     }
 }
 

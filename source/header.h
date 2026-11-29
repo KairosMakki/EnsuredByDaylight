@@ -48,7 +48,7 @@ static inline void DrawCircleGradientV(Vector2 center, float radius, Color inner
 #define MAXPK 90         /* max simultaneous ground pickups */
 #define MAXFZ 40         /* max simultaneous fire zones */
 #define NW 7             /* number of weapons, see entities.c's W[NW] */
-#define NCH 24           /* number of story chapters, see missions.c */
+#define NCH 36           /* number of story chapters, see missions.c */
 #define NSJ 6            /* number of side jobs, see heist_state.c */
 #define IW 44            /* interior grid width/height, in tiles */
 #define IH 32
@@ -80,7 +80,9 @@ enum { MO_NONE, MO_DLG, MO_SHOP, MO_PAUSE, MO_MAP, MO_PHONE, MO_CHOICE, MO_HOUSE
    S_ESCAPE outrun pursuers, S_SURVIVE hold out for a duration,
    S_TIMER a plain countdown objective, S_STEALTH avoid detection,
    S_ESCORT protect/follow an NPC, S_RIG plant/rig an objective,
-   S_STAKEOUT watch/wait at a location. */
-enum { S_GOTO, S_CAR, S_DELIVER, S_TORCH, S_KILL, S_ESCAPE, S_SURVIVE, S_TIMER, S_STEALTH, S_ESCORT, S_RIG, S_STAKEOUT };
+   S_STAKEOUT watch/wait at a location, S_CHASE run down a fleeing
+   vehicle before it escapes, S_DEFEND protect a fixed point/asset with
+   its own health bar against incoming waves. */
+enum { S_GOTO, S_CAR, S_DELIVER, S_TORCH, S_KILL, S_ESCAPE, S_SURVIVE, S_TIMER, S_STEALTH, S_ESCORT, S_RIG, S_STAKEOUT, S_CHASE, S_DEFEND };
 
 #endif /* EBD_HEADER_H */

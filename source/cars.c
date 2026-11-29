@@ -272,6 +272,11 @@ static void updCars(float dt) {
                     c->driver = 0; c->mode = 2; for (int k = 0; k < 2; k++) { int pi = spawnPed(vadd(c->p, V(rf(-20, 20), rf(-20, 20))), P_COP); if (pi >= 0) { peds[pi].hostile = true; peds[pi].wake = true; } }
                 }
             }
+        } else if (c->kind == 5 && c->driver == 2) {
+            /* S_CHASE mission target: always runs away from the player along the road network,
+               using the same pursuit steering as a cop car but aimed at a point behind it. */
+            Vector2 away = vadd(c->p, vmul(vnorm(vsub(c->p, pl.p)), 700));
+            c->mode = 1; aiChase(c, away, dt); carPost(i, dt);
         } else if (c->driver == 2 && c->mode == 0) aiLane(c, dt, c->kind == 1);
         else {
             if (c->mode == 0) c->mode = 2;

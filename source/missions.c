@@ -28,10 +28,14 @@ typedef struct { char title[48], giver[32]; Vector2 gpos; char offer[7][240], ou
 static Mission ms[NCH];
 /* story choice flags (fKeep, fPress, kDone, pDone) are declared with the reputation state above */
 static char CITY[40], PN[24], PLN[24], PNICK[24], BOSS[48], BOSSF[24], PARTNER[32], PARTF[24], RIVAL[40], RBOSS[40], RLT[40], LT[40], LATE[40], PITCH[160];
+/* Part Three cast (chapters 21-30): a property/construction racket that moves into the
+   wreckage Vance left behind. */
+static char VOSS[40], VOSSF[24], FIRM[40], ENF[40], ENFF[24], INSP[40], REYES[40], REYESF[24];
 static int chap = 0, mstate = 0, stage = 0, mcar = -1, wavesLeft = 0;
 static float pprog = 0, waveT = 0;
 static int escPedI = -1;
 static Vector2 rigPts[4]; static bool rigDone[4]; static int rigN = 0;
+static float defendHp = 100, defWaveT = 0; static int defWaves = 0; /* S_DEFEND state, used by heist_state.c's missionUpdate */
 
 /* ---- save file. One slot, written next to the executable. The world is rebuilt from the city seed,
    so only the player's progress and the burnt-building flags are stored. */
@@ -73,6 +77,9 @@ static void buildStory(void) {
     snprintf(PARTF, 24, "Vincent"); snprintf(PARTNER, 32, "Vincent Morrow");
     snprintf(RIVAL, 40, "The Ashen Kings"); snprintf(RBOSS, 40, "Julian Vance");
     snprintf(RLT, 40, "Big Tomas Reyes"); snprintf(LT, 40, "Lt. Gordon Hale"); snprintf(LATE, 40, "Frankie Dolan");
+    snprintf(VOSSF, 24, "Marguerite"); snprintf(VOSS, 40, "Marguerite Voss"); snprintf(FIRM, 40, "Voss & Kline Construction");
+    snprintf(ENFF, 24, "Silas"); snprintf(ENF, 40, "Silas Crane"); snprintf(INSP, 40, "Inspector Tolliver");
+    snprintf(REYESF, 24, "Nadia"); snprintf(REYES, 40, "Nadia Okafor");
     snprintf(PITCH, 160, "Fire. Flood. Theft. Death. In %s, it is all covered.", CITY);
     Vector2 hq = doorOf(&bl[hqB]); memset(ms, 0, sizeof ms);
     int bW = pickB(D_IND, 4), bL = pickB(D_RES, 4), bC = pickB(D_DOWN, 4), bChop = pickB(D_IND, 4), bT = pickB(D_DOWN, 5), bR = pickB(D_IND, 5), bDina = pickB(D_RES, 4), bArch = pickB(D_DOWN, 5);
@@ -253,6 +260,83 @@ static void buildStory(void) {
         sayl(m->outro, &m->nout, "Narrator", "%s drove out past the harbour as the second fire of the year lit up the water, and didn't look back at %s again.", PN, CITY);
         sayl(m->outro, &m->nout, "Narrator", "Whatever came next for %s, it came without a slogan on a billboard telling them it was covered.", CITY);
     }
+    /* ---- Part Three: Load Bearing (chapters 21-30). The insurance racket is dead, but the
+       real estate underneath it isn't. Marguerite Voss and Voss & Kline Construction have
+       been condemning and "accidentally" collapsing buildings across the city for the payout
+       and the land underneath -- a different kind of fraud with the same old appetite. */
+    {
+        int bSite = pickB(D_IND, 5), bOffice = pickB(D_DOWN, 4), bBribe = pickB(D_RES, 4), bGarage3 = pickB(D_IND, 4);
+        int bCondemn = pickB(D_RES, 5), bInspOff = pickB(D_DOWN, 4);
+        int bCollapse = pickB(D_DOWN, 5), bCourt = pickB(D_DOWN, 5), bTower3 = pickB(D_DOWN, 6);
+        Mission *m; Stage *s;
+        /* 21 */ m = &ms[20]; strcpy(m->title, "Ground Floor"); strcpy(m->giver, LT); m->gpos = hq; m->reward = 2800;
+        sayl(m->offer, &m->noffer, LT, "New player in town, %s. %s has been buying up condemned blocks all over %s and nobody's asking why they're condemned.", PN, FIRM, CITY);
+        sayl(m->offer, &m->noffer, LT, "A woman named %s runs it. Her site at %s is as good a place as any to start asking questions.", VOSS, bl[bSite].name);
+        sayl(m->offer, &m->noffer, PN, "You want me to ask nicely?");
+        sayl(m->offer, &m->noffer, LT, "I want you to ask at all. Her site guards don't take kindly to either.");
+        s = addStage(m, S_GOTO, doorOf(&bl[bSite]), "Scout the construction site"); snprintf(s->text, 100, "Get eyes on %s", bl[bSite].name); s->rad = 80;
+        s = addStage(m, S_KILL, doorOf(&bl[bSite]), "Clear the site guards"); strcpy(s->text, "Eliminate the site guards"); s->guards = 3; s->count = 0; sayl(s->say, &s->nsay, "Radio", "Hard hats, harder attitudes. Standard issue for %s.", FIRM);
+        sayl(m->outro, &m->nout, LT, "Blueprints stamped 'condemned' before the first brick was ever laid. %s isn't building anything, %s. She's harvesting.", VOSS, PN);
+        /* 22 */ m = &ms[21]; strcpy(m->title, "Paper Trail"); strcpy(m->giver, PARTF); m->gpos = doorOf(&bl[bDina]); m->reward = 3000;
+        sayl(m->offer, &m->noffer, PARTF, "Her real books are in a locked office at %s, not the site trailer. Get in and out without waking the whole floor.", bl[bOffice].name);
+        sayl(m->offer, &m->noffer, PARTF, "One alarm and you're explaining yourself to a lot more than a night watchman.");
+        s = addStage(m, S_STEALTH, doorOf(&bl[bOffice]), "Reach the locked office unseen"); snprintf(s->text, 100, "Slip past security at %s", bl[bOffice].name); s->guards = 4; s->rad = 70; sayl(s->say, &s->nsay, "Tip", "Guards wake if you get too close or too loud. A wide circle beats a straight line.");
+        sayl(m->outro, &m->nout, PARTF, "Every condemned block cross-referenced with a payout. %s isn't collapsing buildings, %s. She's demolishing them on a schedule.", VOSS, PN);
+        /* 23 */ m = &ms[22]; strcpy(m->title, "Runaway"); strcpy(m->giver, "Mags Kell"); m->gpos = doorOf(&bl[bBribe]); m->reward = 3200;
+        sayl(m->offer, &m->noffer, "Mags Kell", "%s pays her inspectors in cash, %s, and the cash just left %s in the back of a delivery van.", VOSS, PN, bl[bBribe].name);
+        sayl(m->offer, &m->noffer, "Mags Kell", "Run it down before it reaches the bank. Whatever's in those envelopes has names on it.");
+        s = addStage(m, S_CHASE, doorOf(&bl[bBribe]), "Run down the bribe van"); s->count = 55; strcpy(s->text, "Force the van to stop before it escapes"); sayl(s->say, &s->nsay, "Tip", "Get a car and ram it until it can't keep moving. It won't last forever at that speed.");
+        sayl(m->outro, &m->nout, "Mags Kell", "Envelopes for half the inspectors on the east side. %s bought this city cheap, one bribe at a time.", VOSS);
+        /* 24 */ m = &ms[23]; strcpy(m->title, "Load Bearing"); strcpy(m->giver, REYESF); m->gpos = doorOf(&bl[bCondemn]); m->reward = 3500;
+        sayl(m->offer, &m->noffer, REYESF, "I'm %s. I signed off on three of %s's condemnations before I understood what I was really signing.", REYES, VOSS);
+        sayl(m->offer, &m->noffer, REYESF, "The building at %s isn't close to failing. I can prove it, but I need someone to get me inside past her crew first.", bl[bCondemn].name);
+        sayl(m->offer, &m->noffer, PN, "And if I say no?");
+        sayl(m->offer, &m->noffer, REYESF, "Then she tears it down Thursday with the tenants' furniture still inside. Please.");
+        s = addStage(m, S_GOTO, doorOf(&bl[bCondemn]), "Escort Nadia to the building"); snprintf(s->text, 100, "Get to %s", bl[bCondemn].name); s->rad = 80;
+        s = addStage(m, S_RIG, doorOf(&bl[bCondemn]), "Document the structure"); s->count = 3; strcpy(s->text, "Rig survey markers around the building"); sayl(s->say, &s->nsay, REYESF, "Hold position at each marker. I need steady readings, not fast ones.");
+        s = addStage(m, S_ESCAPE, V(0, 0), "Lose the cops");
+        sayl(m->outro, &m->nout, REYESF, "Sound as a bank vault. %s is going to kill a building that didn't need killing, %s, and I have the numbers to prove it.", bl[bCondemn].name, PN);
+        /* 25 */ m = &ms[24]; strcpy(m->title, "Hold the Site"); strcpy(m->giver, REYESF); m->gpos = doorOf(&bl[bCondemn]); m->reward = 3800;
+        sayl(m->offer, &m->noffer, REYESF, "%s found out I talked. She's sending %s and a demolition crew to finish the job early, readings or not.", VOSS, ENF);
+        sayl(m->offer, &m->noffer, REYESF, "If that building comes down with my evidence still inside, none of this matters. Hold them off.");
+        s = addStage(m, S_DEFEND, doorOf(&bl[bCondemn]), "Protect the building"); s->count = 3; s->guards = 3; strcpy(s->text, "Defend the condemned building from Voss's crew"); sayl(s->say, &s->nsay, "Radio", "They're not here to talk. Keep them away from the structure.");
+        sayl(m->outro, &m->nout, REYESF, "Still standing, and so am I. %s isn't going to forgive either of those things.", VOSS);
+        /* 26 */ m = &ms[25]; strcpy(m->title, "Inspector's Cut"); strcpy(m->giver, LT); m->gpos = hq; m->reward = 4000;
+        sayl(m->offer, &m->noffer, LT, "%s signs every condemnation %s needs and takes a cut on every one. He's booked a flight out of %s tonight.", INSP, VOSS, CITY);
+        sayl(m->offer, &m->noffer, LT, "His office at %s has the originals, not copies. Get there before his car does.", bl[bInspOff].name);
+        s = addStage(m, S_TIMER, doorOf(&bl[bInspOff]), "Beat the inspector to his office"); s->count = 90; snprintf(s->text, 100, "Reach %s before %s leaves", bl[bInspOff].name, INSP); sayl(s->say, &s->nsay, "Tip", "A stolen car will close the distance faster than running.");
+        s = addStage(m, S_KILL, doorOf(&bl[bInspOff]), "Deal with his escort"); strcpy(s->text, "Eliminate the inspector's hired guns"); s->guards = 3; s->count = 0;
+        sayl(m->outro, &m->nout, LT, "Signed condemnations for buildings that never failed an inspection in their lives. %s just became a very unpopular man wherever he's landing.", INSP);
+        /* 27 */ m = &ms[26]; strcpy(m->title, "Cave In"); strcpy(m->giver, REYESF); m->gpos = doorOf(&bl[bCondemn]); m->reward = 4400;
+        sayl(m->offer, &m->noffer, REYESF, "%s moved up the demolition at %s to tonight, charges and all, to bury the one piece of evidence she can't buy back: you.", VOSS, bl[bCollapse].name);
+        sayl(m->offer, &m->noffer, REYESF, "Get out from under it. I can't lose both the building and you in the same night.");
+        s = addStage(m, S_GOTO, doorOf(&bl[bCollapse]), "Reach the condemned tower"); snprintf(s->text, 100, "Get to %s", bl[bCollapse].name); s->rad = 80;
+        s = addStage(m, S_SURVIVE, doorOf(&bl[bCollapse]), "Survive the collapse crew"); s->count = 3; strcpy(s->text, "Survive Voss's demolition crew"); sayl(s->say, &s->nsay, "Radio", "Charges are already set. Worry about the men with guns before you worry about the building.");
+        s = addStage(m, S_ESCAPE, V(0, 0), "Get clear before it comes down");
+        sayl(m->outro, &m->nout, REYESF, "I heard it fall from six blocks away. You weren't under it. That's the only part of tonight that went right.", PN);
+        /* 28 */ m = &ms[27]; strcpy(m->title, "Insurance Fraud"); strcpy(m->giver, "Mags Kell"); m->gpos = doorOf(&bl[bGarage3]); m->reward = 4700;
+        sayl(m->offer, &m->noffer, "Mags Kell", "%s's own ledger is leaving the city in an armored car tonight, %s. Everything she's done, everyone she's paid.", VOSS, PN);
+        sayl(m->offer, &m->noffer, "Mags Kell", "Run it off the road before it crosses the bridge. After that it's someone else's jurisdiction.");
+        s = addStage(m, S_CHASE, doorOf(&bl[bGarage3]), "Run down the armored car"); s->count = 70; strcpy(s->text, "Force the armored car to stop"); sayl(s->say, &s->nsay, "Tip", "It's built heavier than the bribe van was. Keep ramming.");
+        s = addStage(m, S_ESCAPE, V(0, 0), "Lose the cops");
+        sayl(m->outro, &m->nout, "Mags Kell", "Her whole operation, in a lockbox on the back seat. %s is about to have a very bad morning, %s.", VOSS, PN);
+        /* 29 */ m = &ms[28]; strcpy(m->title, "Foundation"); strcpy(m->giver, LT); m->gpos = hq; m->reward = 5200;
+        sayl(m->offer, &m->noffer, LT, "Nadia's testifying against %s at %s today. %s isn't the type to let a hearing go the way it should.", VOSS, bl[bCourt].name, VOSSF);
+        sayl(m->offer, &m->noffer, LT, "She's sent %s to make sure Nadia never reaches the stand. Get there first and keep it that way.", ENF);
+        s = addStage(m, S_DEFEND, doorOf(&bl[bCourt]), "Protect the courthouse"); s->count = 4; s->guards = 3; strcpy(s->text, "Defend the courthouse until Nadia testifies"); sayl(s->say, &s->nsay, "Radio", "%s leads this one personally. He won't stop on his own.", ENF);
+        s = addStage(m, S_KILL, doorOf(&bl[bCourt]), "Take down Silas Crane"); snprintf(s->text, 100, "Kill %s", ENF); s->guards = 0; s->count = 1; sayl(s->say, &s->nsay, "Tip", "He'll hang back behind his crew until they thin out. Don't let him run.");
+        sayl(m->outro, &m->nout, LT, "Nadia testified with the dust still on her jacket. %s is going to spend a long time explaining herself to a judge now.", VOSS);
+        /* 30 */ m = &ms[29]; strcpy(m->title, "Topping Out"); strcpy(m->giver, LT); m->gpos = hq; m->reward = 20000;
+        sayl(m->offer, &m->noffer, LT, "%s barricaded herself on the top floor of her own tower at %s. Says she'll burn every record in the building before she hands over a page.", VOSS, bl[bTower3].name);
+        sayl(m->offer, &m->noffer, PN, "Funny. That used to be somebody else's move.");
+        sayl(m->offer, &m->noffer, LT, "Clear it floor by floor if you have to. This is the last name on the list, %s. Make it count.", PN);
+        s = addStage(m, S_KILL, doorOf(&bl[bTower3]), "Clear the tower"); snprintf(s->text, 100, "Kill %s and her crew", VOSS); s->guards = 6; s->count = 1; sayl(s->say, &s->nsay, "Radio", "%s doesn't believe anyone can reach the top floor. Prove her wrong.", VOSS);
+        s = addStage(m, S_TORCH, doorOf(&bl[bTower3]), "Burn the records"); snprintf(s->text, 100, "Torch %s", bl[bTower3].name); s->bld = bTower3;
+        s = addStage(m, S_ESCAPE, V(0, 0), "Disappear for good");
+        sayl(m->outro, &m->nout, "Narrator", "Three empires in one year, and %s walked out of all three fires.", PN);
+        sayl(m->outro, &m->nout, "Narrator", "%s stopped condemning buildings that didn't need it, mostly because there was nobody left at the top to sign the order.", FIRM);
+        sayl(m->outro, &m->nout, "Narrator", "The city kept standing, which, in %s, had started to feel like the whole point.", CITY);
+    }
     (void)t;
 }
 
@@ -345,13 +429,15 @@ static void openDossier(void) {
     sayl(lines, &n, "Julian Vance", "Boss of the Ashen Kings. Took Daylight's leftovers and called it an empire.");
     sayl(lines, &n, "Mags Kell", "Independent operator. Trucks, garages, and favours paid in cash.");
     sayl(lines, &n, "Frankie Dolan", "Late payer. The first person you were asked to collect from. His family still lives on the block.");
+    sayl(lines, &n, "Marguerite Voss", "Runs Voss & Kline Construction. Condemns buildings that aren't failing, then collects when they do.");
+    sayl(lines, &n, "Nadia Okafor", "Structural engineer. Signed Voss's condemnations until she read her own numbers twice.");
     sayl(lines, &n, "Reputation", "Your name opens doors or closes them: %s (%+d).", repTier(), (int)floorf(rep + .5f));
     sayl(lines, &n, "Note", "Keep a copy of the ledger, or burn it. Tell the city, or tell Hale. The ending is yours.");
     openDlg(lines, n, 0);
 }
 static void clearMissionEnts(void) {
     for (int i = 0; i < MAXPED; i++) if (peds[i].on && peds[i].mission) peds[i].on = false;
-    for (int i = 0; i < MAXCAR; i++) if (cars[i].on && cars[i].keep) { if (pl.car == i) { pl.car = -1; cars[i].driver = 0; } cars[i].keep = false; }
+    for (int i = 0; i < MAXCAR; i++) if (cars[i].on && cars[i].keep) { if (pl.car == i) { pl.car = -1; cars[i].driver = 0; } cars[i].keep = false; if (cars[i].kind == 5) cars[i].kind = 0; }
     mcar = -1; escPedI = -1; rigN = 0;
 }
 static void startStage(void) {
@@ -363,7 +449,7 @@ static void startStage(void) {
     if (s->type == S_KILL) {
         int g0 = s->guards, gd = g0;
         if (g0 > 0) { gd = g0 + repGuards(); if (gd < 1) gd = 1; if (gd > g0) pushMsgf("Word is out about you: %d extra guard(s) on watch.", gd - g0); else if (gd < g0) pushMsg("Your contacts thinned out the guard detail."); }
-        int tgt = s->count; if (tgt) { int pi = spawnPed(s->pos, P_GANG); if (pi >= 0) { peds[pi].mission = true; peds[pi].named = true; peds[pi].hp = 140; peds[pi].wep = (chap == 7) ? 4 : 2; peds[pi].shirt = (chap == 7) ? (Color){ 250, 250, 240, 255 } : (Color){ 220, 60, 200, 255 }; if (chap == 1) { snprintf(peds[pi].name, 40, "%s", LATE); peds[pi].hp = 60; peds[pi].wep = 1; } else if (chap == 4) snprintf(peds[pi].name, 40, "%s", RLT); else if (chap == 7) { snprintf(peds[pi].name, 40, "%s", BOSS); peds[pi].kind = P_HIT; } else if (chap == 16) { char nb2[40]; snprintf(nb2, 40, "%s's Cousin", RLT); snprintf(peds[pi].name, 40, "%s", nb2); peds[pi].wep = 3; } else if (chap == 19) { snprintf(peds[pi].name, 40, "%s", RBOSS); peds[pi].kind = P_HIT; peds[pi].hp = 180; peds[pi].wep = 4; } } }
+        int tgt = s->count; if (tgt) { int pi = spawnPed(s->pos, P_GANG); if (pi >= 0) { peds[pi].mission = true; peds[pi].named = true; peds[pi].hp = 140; peds[pi].wep = (chap == 7) ? 4 : 2; peds[pi].shirt = (chap == 7) ? (Color){ 250, 250, 240, 255 } : (Color){ 220, 60, 200, 255 }; if (chap == 1) { snprintf(peds[pi].name, 40, "%s", LATE); peds[pi].hp = 60; peds[pi].wep = 1; } else if (chap == 4) snprintf(peds[pi].name, 40, "%s", RLT); else if (chap == 7) { snprintf(peds[pi].name, 40, "%s", BOSS); peds[pi].kind = P_HIT; } else if (chap == 16) { char nb2[40]; snprintf(nb2, 40, "%s's Cousin", RLT); snprintf(peds[pi].name, 40, "%s", nb2); peds[pi].wep = 3; } else if (chap == 19) { snprintf(peds[pi].name, 40, "%s", RBOSS); peds[pi].kind = P_HIT; peds[pi].hp = 180; peds[pi].wep = 4; } else if (chap == 28) { snprintf(peds[pi].name, 40, "%s", ENF); peds[pi].kind = P_HIT; peds[pi].wep = 3; } else if (chap == 29) { snprintf(peds[pi].name, 40, "%s", VOSS); peds[pi].kind = P_HIT; peds[pi].hp = 190; peds[pi].wep = 4; } } }
         for (int g = 0; g < gd; g++) { Vector2 p = vadd(s->pos, V(rf(-60, 60), rf(-60, 60))); if (solidPx(p.x, p.y)) p = s->pos; int pi = spawnPed(p, chap >= 5 ? P_HIT : P_GANG); if (pi >= 0) { peds[pi].mission = true; if (chap == 1) { peds[pi].kind = P_GANG; } } }
     }
     if (s->type == S_ESCAPE) { pl.heat = fmaxf(pl.heat, 4.6f); }
@@ -380,6 +466,14 @@ static void startStage(void) {
     if (s->type == S_STAKEOUT) {
         stakeoutBaseShots = shotsFired;
         for (int g = 0; g < s->guards; g++) { Vector2 p = vadd(s->pos, V(rf(-120, 120), rf(-120, 120))); if (solidPx(p.x, p.y)) p = s->pos; int pi = spawnPed(p, P_GANG); if (pi >= 0) { peds[pi].mission = true; peds[pi].wakeDist = 110; } }
+    }
+    if (s->type == S_CHASE) {
+        Vector2 rp; int d; mcar = -1;
+        if (nearRoad(s->pos, &rp, &d)) { mcar = spawnCar(rp, d, 1, 2); if (mcar >= 0) { cars[mcar].col = (Color){ 200, 40, 40, 255 }; cars[mcar].keep = true; cars[mcar].mode = 1; cars[mcar].kind = 5; cars[mcar].driver = 2; cars[mcar].speed = 180; } }
+    }
+    if (s->type == S_DEFEND) {
+        defendHp = 100; defWaves = s->count > 0 ? s->count : 3; defWaveT = 1.5f;
+        for (int g = 0; g < s->guards; g++) { Vector2 p = vadd(s->pos, vmul(vang(rf(0, 6.28f)), rf(260, 380))); if (solidPx(p.x, p.y)) continue; int pi = spawnPed(p, P_GANG); if (pi >= 0) { peds[pi].mission = true; peds[pi].wake = true; } }
     }
 }
 static void startMission(void) { mstate = 1; stage = 0; clearMissionEnts(); startStage(); }
