@@ -1,3 +1,27 @@
+#ifdef _WIN32
+#include <windows.h>
+/* Paints the native Win10/11 title bar black (dark mode) instead of the
+   default white/light one. Loaded dynamically so this keeps building with
+   the plain `-lgdi32 -lwinmm` link line from BUILDING.md -- no extra
+   -ldwmapi needed. No-op (and harmless) on older Windows that lacks it.
+   There's no portable way to recolour the OS-drawn title bar on Linux/macOS
+   from raylib, so this only applies on Windows. */
+static void darkenTitleBar(void) {
+    HWND hwnd = (HWND)GetWindowHandle();
+    if (!hwnd) return;
+    HMODULE dwm = LoadLibraryA("dwmapi.dll");
+    if (!dwm) return;
+    typedef HRESULT (WINAPI *SetAttrFn)(HWND, DWORD, LPCVOID, DWORD);
+    SetAttrFn setAttr = (SetAttrFn)GetProcAddress(dwm, "DwmSetWindowAttribute");
+    if (setAttr) {
+        BOOL dark = TRUE;
+        setAttr(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
+        setAttr(hwnd, 19 /* same attr, pre-20H1 builds */, &dark, sizeof(dark));
+    }
+    FreeLibrary(dwm);
+}
+#endif
+
 /* =====================================================================
    app_main.c -- entry point and the top-level frame loop
    =====================================================================
@@ -10,8 +34,14 @@
 int main(void) {
     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
     InitWindow(1280, 720, "Ensured by Daylight"); SetExitKey(KEY_NULL); SetTargetFPS(60);
+#ifdef _WIN32
+    darkenTitleBar();
+#endif
     snprintf(savePath, sizeof savePath, "%sebd_save.dat", GetApplicationDirectory());
     InitAudioDevice(); audioInit();
+#ifndef EBD_TEST
+    runSplash();
+#endif
     discordInit();
     cam.zoom = 1;
     while (!WindowShouldClose()) {

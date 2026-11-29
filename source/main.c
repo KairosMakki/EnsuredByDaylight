@@ -27,4 +27,5 @@
 #include "cutscene.c"
 #include "test.c"
 #include "discord_rpc.c"
+#include "splash.c"
 #include "app_main.c"
