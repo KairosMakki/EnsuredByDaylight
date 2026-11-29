@@ -281,8 +281,11 @@ static void updCars(float dt) {
                 if (isRoad(tileAt(tx, ty)) && c->kind != 1) { float a = c->ang / (PI_F / 2); c->dir = ((int)floorf(a + 0.5f) % 4 + 4) % 4; c->mode = 0; c->speed = 0; c->inter = 0; }
             }
         }
-        if (c->mode != 0 || c->driver == 1) {
-            float sp = fabsf(c->speed);
+        /* car-vs-pedestrian/player impact: runs for every on-screen car, not just ones already
+           chasing/crashed/player-driven -- ordinary lane traffic has to be able to run someone
+           over too. The speed gate (sp>70/90, "somewhat fast") is what keeps parked/idling/
+           slow-crawling cars from ever tripping this, so no extra mode check is needed. */
+        { float sp = fabsf(c->speed);
             if (sp > 70) {
                 for (int k = 0; k < MAXPED; k++) { Ped *q = &peds[k]; if (!q->on || q->dead || vdist(q->p, c->p) > c->len * .42f) continue; hitPed(k, sp * 0.35f, vnorm(c->v), c->driver == 1); c->v = vmul(c->v, 0.97f); if (c->driver == 1) addHeat(0.2f); }
                 if (pl.car < 0 && pl.hp > 0 && c->driver != 1 && sp > 90 && vdist(pl.p, c->p) < c->len * .42f) { hurtPlayer(sp * 0.12f); pl.p = vadd(pl.p, vmul(vnorm(c->v), 10)); }
