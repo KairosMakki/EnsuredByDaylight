@@ -572,9 +572,9 @@ static void drawModal(void) {
         DrawText("UP/DOWN select   ENTER apply   ESC close", bx + 20, by + bh - 30, 16, (Color){ 200, 200, 210, 255 });
     } else if (modal == MO_CHOICE) {
         int bw = 820, bx = (W_ - bw) / 2, by = H_ / 2 - 120; DrawRectangle(bx, by, bw, 240, (Color){ 12, 12, 20, 245 }); DrawRectangleLinesEx((Rectangle){ (float)bx, (float)by, (float)bw, 240 }, 2, (Color){ 255, 210, 80, 255 });
-        const char *q = chap == 9 ? "The case is open. What do you do with the ledger?" : "The witness has spoken. Where does her statement go?";
-        const char *o1 = chap == 9 ? "[1] Keep one copy. Someone has to remember." : "[1] Give it to the newspapers. Let the city read it.";
-        const char *o2 = chap == 9 ? "[2] Burn it all. Ask no more questions." : "[2] Hand it to Lt. Hale. Quiet, and paid for.";
+        const char *q = crossOn == 1 ? "Your cash is enough to leave. Stay in Tigrisidas, or head north?" : crossOn == 2 ? "Little Getos is watching. Do you get out of crime, or stay in?" : chap == 9 ? "The case is open. What do you do with the ledger?" : "The witness has spoken. Where does her statement go?";
+        const char *o1 = crossOn == 1 ? "[1] Stay in Tigrisidas. Let the city keep what it has." : crossOn == 2 ? "[1] Get out of crime. Walk away clean." : chap == 9 ? "[1] Keep one copy. Someone has to remember." : "[1] Give it to the newspapers. Let the city read it.";
+        const char *o2 = crossOn == 1 ? "[2] Head north to Little Getos. Money stays quiet up there." : crossOn == 2 ? "[2] Stay in crime. Mike has work for you." : chap == 9 ? "[2] Burn it all. Ask no more questions." : "[2] Hand it to Lt. Hale. Quiet, and paid for.";
         DrawText(q, bx + 20, by + 30, 22, WHITE); DrawText(o1, bx + 30, by + 100, 20, (Color){ 255, 220, 120, 255 }); DrawText(o2, bx + 30, by + 140, 20, (Color){ 255, 220, 120, 255 });
     } else if (modal == MO_PAUSE) {
         DrawRectangle(0, 0, W_, H_, (Color){ 0, 0, 0, 150 }); DrawText("PAUSED", W_ / 2 - MeasureText("PAUSED", 60) / 2, H_ / 2 - 80, 60, WHITE);

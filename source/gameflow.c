@@ -74,6 +74,7 @@ static void cheatApply(int row) {
 }
 
 static void startGame(uint32_t seed) {
+    inGetos = pendingGetos; pendingGetos = false; finalDeath = false;   /* a normal start is always Tigrisidas */
     memset(cars, 0, sizeof cars); memset(peds, 0, sizeof peds); memset(bul, 0, sizeof bul); memset(par, 0, sizeof par); memset(pk, 0, sizeof pk); memset(fz, 0, sizeof fz);
     genWorld(seed); buildStory(); audioSeedMusic(seed);
     int sb = -1; for (int i = 0; i < nb; i++) if (bl[i].special == 4) sb = i; if (sb < 0) sb = hqB;
@@ -82,7 +83,8 @@ static void startGame(uint32_t seed) {
     sjActiveI = -1; sjPhase = 0; sjCar = -1; sjProg = 0; for (int i = 0; i < NSJ; i++) sjSpawn(i); heistReset();
     Vector2 rp; int d; if (nearRoad(spawnPos, &rp, &d)) { int ci = spawnCar(rp, d, 0, 2); if (ci >= 0) { cars[ci].col = (Color){ 190, 60, 50, 255 }; cars[ci].mode = 2; cars[ci].driver = 0; } }
     /* warm-up population */
-    for (int i = 0; i < 30; i++) { float a = rf(0, 6.28f), r = rf(100, 800); Vector2 p = vadd(spawnPos, vmul(vang(a), r)); int tx = (int)(p.x / TILE), ty = (int)(p.y / TILE); if (tileAt(tx, ty) == T_SIDE) spawnPed(V((tx + .5f) * TILE, (ty + .5f) * TILE), P_CIV); }
+    int crowd = inGetos ? 70 : 30;   /* Little Getos is busier than Tigrisidas */
+    for (int i = 0; i < crowd; i++) { float a = rf(0, 6.28f), r = rf(100, 800); Vector2 p = vadd(spawnPos, vmul(vang(a), r)); int tx = (int)(p.x / TILE), ty = (int)(p.y / TILE); if (tileAt(tx, ty) == T_SIDE) spawnPed(V((tx + .5f) * TILE, (ty + .5f) * TILE), P_CIV); }
     for (int i = 0; i < 14; i++) { float a = rf(0, 6.28f), r = rf(200, 900); Vector2 p = vadd(spawnPos, vmul(vang(a), r)), sp; int dd; if (laneSpot((int)(p.x / TILE), (int)(p.y / TILE), (int)rnd(), &sp, &dd)) { bool ok = true; for (int k = 0; k < MAXCAR; k++) if (cars[k].on && vdist(cars[k].p, sp) < 80) ok = false; if (ok) { int ci = spawnCar(sp, dd, ri(0, 3) == 0 ? 4 : 0, 0); if (ci >= 0) cars[ci].mode = 0; } } }
     cam.target = pl.p; cam.zoom = 1; cam.rotation = 0;
     char b[4][240]; int n = 0;
@@ -96,7 +98,7 @@ static int titleSaveChap = -1;
 /* start a fresh game on the saved seed, then restore the saved progress. You always wake up at the safehouse. */
 static bool loadGame(void) {
     SaveData s; if (!readSave(&s)) return false;
-    startGame(s.seed);
+    pendingGetos = s.getos != 0; startGame(s.seed);
     pl.money = s.money; pl.medkits = s.medkits; pl.kills = s.kills; pl.armor = clampf(s.armor, 0, 100); pl.hp = fmaxf(s.hp, 50.f); stash = s.stash;
     for (int i = 0; i < NW; i++) { pl.ammo[i] = s.ammo[i]; pl.own[i] = s.own[i] != 0; }
     pl.own[0] = true; pl.wep = (s.wep >= 0 && s.wep < NW && pl.own[s.wep]) ? s.wep : 0;
@@ -202,11 +204,18 @@ static void updateGame(float dt) {
         if (IsKeyPressed(KEY_M) || IsKeyPressed(KEY_ESCAPE)) modal = MO_NONE; return;
     }
     if (modal == MO_DLG) {
-        if (IsKeyPressed(KEY_E) || IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) { di++; sfxUI(SFX_CLICK, 0.4f); if (di >= dn) { modal = MO_NONE; if (dAfter == 1) startMission(); if (dAfter == 4) cutStart(); if (dAfter == 5) modal = MO_CHOICE; if (dAfter == 6) heistStart(); } }
+        if (IsKeyPressed(KEY_E) || IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) { di++; sfxUI(SFX_CLICK, 0.4f); if (di >= dn) { modal = MO_NONE; if (dAfter == 1) startMission(); if (dAfter == 4) cutStart(); if (dAfter == 5) modal = MO_CHOICE; if (dAfter == 6) heistStart(); if (dAfter == 7) crossroadsStart(); if (dAfter == 8) { crossOn = 2; modal = MO_CHOICE; } } }
         return;
     }
     if (modal == MO_CHOICE) {
         int pick = IsKeyPressed(KEY_ONE) ? 1 : IsKeyPressed(KEY_TWO) ? 2 : 0;
+        if (pick && crossOn) {   /* the Tigrisidas crossroads, or the Little Getos get-out / stay choice */
+            int k = crossOn; crossOn = 0; modal = MO_NONE;
+            if (k == 1) { if (pick == 1) { endKind = 2; cutStart(); } else travelGetos(); }
+            else if (pick == 1) { endKind = 3; cutStart(); }
+            else { chap = CODA0; mstate = 0; if (saveGame()) pushMsg("Mike Zillmann is waiting at the marina marker."); }
+            return;
+        }
         if (pick) {
             if (chap == 9) { fKeep = (pick == 1); kDone = 1; addRep(pick == 1 ? 3.f : -3.f); pushMsg(fKeep ? "You kept a copy of the ledger. Daylight will come looking for it." : "The ledger burns. Nobody can ever prove what happened."); }
             else { fPress = (pick == 1); pDone = 1; addRep(pick == 1 ? 6.f : -6.f); pushMsg(fPress ? "The press has the statement. The city is on your side: cheaper prices, fewer grudges." : "Hale has the statement. His patrols look away longer: heat fades faster."); }

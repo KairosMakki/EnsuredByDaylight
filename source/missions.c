@@ -31,6 +31,11 @@ static char CITY[40], PN[24], PLN[24], PNICK[24], BOSS[48], BOSSF[24], PARTNER[3
 /* Part Three cast (chapters 21-30): a property/construction racket that moves into the
    wreckage Vance left behind. */
 static char VOSS[40], VOSSF[24], FIRM[40], ENF[40], ENFF[24], INSP[40], REYES[40], REYESF[24];
+/* Little Getos coda cast and flow flags (the coda block is at the end of buildStory). */
+static char MIKE[40], GBOSS[40], GRIVAL[40];
+static int crossOn = 0;   /* MO_CHOICE mode: 1 = Tigrisidas crossroads, 2 = Little Getos get out / stay */
+static int endKind = 0;   /* ending flavour read by cutStart(): 0 normal, 1 stuck, 2 stayed, 3 got out */
+static bool inGetos = false, pendingGetos = false, finalDeath = false;
 static int chap = 0, mstate = 0, stage = 0, mcar = -1, wavesLeft = 0;
 static float pprog = 0, waveT = 0;
 static int escPedI = -1;
@@ -40,10 +45,10 @@ static float defendHp = 100, defWaveT = 0; static int defWaves = 0; /* S_DEFEND 
 /* ---- save file. One slot, written next to the executable. The world is rebuilt from the city seed,
    so only the player's progress and the burnt-building flags are stored. */
 #define SAVE_MAGIC 0x45424453u
-#define SAVE_VER 2u
+#define SAVE_VER 3u
 typedef struct {
     uint32_t magic, ver, seed;
-    int chap, money, stash, wep, medkits, kills, fKeep, fPress, kDone, pDone;
+    int chap, money, stash, wep, medkits, kills, fKeep, fPress, kDone, pDone, getos;
     float gtime, rep, hp, armor;
     int ammo[NW]; unsigned char own[NW]; unsigned char burnt[MAXB];
 } SaveData;
@@ -51,7 +56,7 @@ static char savePath[512] = "ebd_save.dat";
 static bool saveGame(void) {
     SaveData s; memset(&s, 0, sizeof s);
     s.magic = SAVE_MAGIC; s.ver = SAVE_VER; s.seed = worldSeed; s.chap = chap; s.money = pl.money; s.stash = stash; s.wep = pl.wep; s.medkits = pl.medkits; s.kills = pl.kills;
-    s.fKeep = fKeep; s.fPress = fPress; s.kDone = kDone; s.pDone = pDone; s.gtime = gtime; s.rep = rep; s.hp = pl.hp; s.armor = pl.armor;
+    s.fKeep = fKeep; s.fPress = fPress; s.kDone = kDone; s.pDone = pDone; s.getos = inGetos ? 1 : 0; s.gtime = gtime; s.rep = rep; s.hp = pl.hp; s.armor = pl.armor;
     for (int i = 0; i < NW; i++) { s.ammo[i] = pl.ammo[i]; s.own[i] = pl.own[i] ? 1 : 0; }
     for (int i = 0; i < nb && i < MAXB; i++) s.burnt[i] = (bl[i].burnt || bl[i].burning) ? 1 : 0;
     FILE *f = fopen(savePath, "wb"); if (!f) return false;
@@ -66,12 +71,17 @@ static bool readSave(SaveData *s) {
 static Stage *addStage(Mission *m, int type, Vector2 pos, const char *text) {
     Stage *s = &m->s[m->ns++]; memset(s, 0, sizeof *s); s->type = type; s->pos = pos; s->rad = 60; snprintf(s->text, 100, "%s", text); return s;
 }
+/* a stage with the fields the coda needs; bld only matters for S_TORCH */
+static void codaSt(Mission *m, int type, Vector2 pos, const char *text, int guards, int count, int bld, float rad) {
+    Stage *s = addStage(m, type, pos, text); s->guards = guards; s->count = count; s->bld = bld; if (rad > 0) s->rad = rad;
+}
 static void buildStory(void) {
     const char *pre[8] = { "Port","Saint","New","Fort","Lake","Mount","East","Cape" }, *bas[10] = { "Marlow","Haverford","Ashgrove","Brimstone","Calder","Westbrook","Kingsmoor","Dunmere","Ember","Thornfield" };
     const char *ad[8] = { "Ash","Cinder","Hollow","Iron","Pale","Crimson","Gilded","Salt" }, *nn[6] = { "Kings","Wolves","Saints","Jackals","Ravens","Vipers" };
     const char *nk[6] = { "Smokey","Two-Shoes","Ledger","Ash","Match","Sundown" };
     const char *bf[6] = { "Vincent","Alistair","Cornelius","Desmond","Horatio","Lucian" };
-    snprintf(CITY, 40, "Tigrisidas");
+    snprintf(CITY, 40, "%s", inGetos ? "Little Getos" : "Tigrisidas");
+    snprintf(MIKE, 40, "Mike Zillmann"); snprintf(GBOSS, 40, "Simon Ardent"); snprintf(GRIVAL, 40, "The Velvet Syndicate");
     snprintf(PN, 24, "Dre"); snprintf(PLN, 24, "Smoltz"); snprintf(PNICK, 24, "D");
     snprintf(BOSSF, 24, "Cornelius"); snprintf(BOSS, 48, "Cornelius Pryce");
     snprintf(PARTF, 24, "Vincent"); snprintf(PARTNER, 32, "Vincent Morrow");
@@ -337,6 +347,140 @@ static void buildStory(void) {
         sayl(m->outro, &m->nout, "Narrator", "%s stopped condemning buildings that didn't need it, mostly because there was nobody left at the top to sign the order.", FIRM);
         sayl(m->outro, &m->nout, "Narrator", "The city kept standing, which, in %s, had started to feel like the whole point.", CITY);
     }
+    /* ---- Little Getos coda (chapters 31-50, indices CODA0..NCH-1). Only reachable by going north
+       with the cash for it and choosing to stay in crime. Mike Zillmann runs these jobs. The last one
+       ends with Dre shot dead (finishMission -> deathCutStart in cutscene.c). */
+    {
+        int cA = pickB(D_DOWN, 4), cB = pickB(D_RES, 5), cC = pickB(D_IND, 4), cD = pickB(D_DOWN, 6), cE = pickB(D_RES, 6), cF = pickB(D_DOWN, 5);
+        Mission *m; char t2[100];
+        /* 30 */ m = &ms[30]; strcpy(m->title, "Lakeside Pickup"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cA]); m->reward = 6000;
+        sayl(m->offer, &m->noffer, MIKE, "I'm Mike Zillmann. Heard you came north with a clean name and a dirty past. Same as me.");
+        sayl(m->offer, &m->noffer, MIKE, "A courier collects cash from a lakeside villa at %s tonight. I want that cash.", bl[cA].name);
+        sayl(m->offer, &m->noffer, PN, "Lakeside villas. Not my usual neighbourhood.");
+        sayl(m->offer, &m->noffer, MIKE, "Nothing up here is anybody's usual neighbourhood. Adjust.");
+        codaSt(m, S_GOTO, doorOf(&bl[cA]), "Get to the lakeside villa", 0, 0, 0, 80);
+        codaSt(m, S_CHASE, doorOf(&bl[cA]), "Run down the courier's car", 0, 40, 0, 60);
+        sayl(m->outro, &m->nout, MIKE, "Stay with me and you'll stop asking what anything costs.");
+        /* 31 */ m = &ms[31]; strcpy(m->title, "Velvet Rope"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cB]); m->reward = 7000;
+        sayl(m->offer, &m->noffer, MIKE, "%s's man runs the Velvet Rope at %s. He's skimming from his own guests.", GBOSS, bl[cB].name);
+        sayl(m->offer, &m->noffer, PN, "And we just walk in?");
+        sayl(m->offer, &m->noffer, MIKE, "We walk in past the door staff, take the money, and leave before the bass drops.");
+        codaSt(m, S_STEALTH, doorOf(&bl[cB]), "Slip past the door staff", 4, 0, 0, 70);
+        codaSt(m, S_KILL, doorOf(&bl[cB]), "Clear the VIP lounge", 4, 0, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "Cash on the table and nobody bleeding in the photos. That's a good night.");
+        /* 32 */ m = &ms[32]; strcpy(m->title, "Penthouse Guests"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cD]); m->reward = 7500;
+        sayl(m->offer, &m->noffer, MIKE, "A broker is holding a private auction in the penthouse at %s. Bodyguards included.", bl[cD].name);
+        sayl(m->offer, &m->noffer, MIKE, "Buyers come in, the bodyguards stay behind. Your job is the broker.");
+        codaSt(m, S_GOTO, doorOf(&bl[cD]), "Get to the penthouse lobby", 0, 0, 0, 80);
+        codaSt(m, S_KILL, doorOf(&bl[cD]), "Kill the broker and his guards", 5, 1, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "The broker's wallet is ours now. Half of it was stolen from the people he sold to.");
+        /* 33 */ m = &ms[33]; strcpy(m->title, "Gold Coast Delivery"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cE]); m->reward = 8000;
+        sayl(m->offer, &m->noffer, MIKE, "A parcel is waiting at %s. Pick it up and get it to the marina before the sun comes up.", bl[cE].name);
+        sayl(m->offer, &m->noffer, PN, "What's in it?");
+        sayl(m->offer, &m->noffer, MIKE, "Your cut. Don't open it.");
+        codaSt(m, S_GOTO, doorOf(&bl[cE]), "Pick up the parcel", 0, 0, 0, 80);
+        codaSt(m, S_SURVIVE, doorOf(&bl[cE]), "Hold the delivery route", 0, 3, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "Delivered. The parcel is a watch that costs more than your first car. You're learning.");
+        /* 34 */ m = &ms[34]; strcpy(m->title, "Valet Problem"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cA]); m->reward = 8000;
+        sayl(m->offer, &m->noffer, MIKE, "A valet at the marina just drove off in a Maybach that isn't his. Find it before the owner does.");
+        codaSt(m, S_CHASE, doorOf(&bl[cA]), "Chase the valet's stolen Maybach", 0, 50, 0, 60);
+        codaSt(m, S_ESCAPE, V(0, 0), "Lose the cops", 0, 0, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "Keep the car, drop the owner's name. Nobody up here reports a theft they can explain.");
+        /* 35 */ m = &ms[35]; strcpy(m->title, "Silent Partner"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cF]); m->reward = 8500;
+        sayl(m->offer, &m->noffer, MIKE, "%s keeps the books for the Velvet Syndicate in an office at %s. Two guards, one ledger.", GRIVAL, bl[cF].name);
+        sayl(m->offer, &m->noffer, MIKE, "Get the ledger before their accountant finishes his coffee.");
+        codaSt(m, S_STEALTH, doorOf(&bl[cF]), "Reach the partner's office unseen", 3, 0, 0, 70);
+        codaSt(m, S_TIMER, doorOf(&bl[cF]), "Take the ledger before the clock runs out", 0, 75, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "Every name in that ledger owes somebody up here. Now they owe us.");
+        /* 36 */ m = &ms[36]; strcpy(m->title, "Cold Harbour"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cC]); m->reward = 9000;
+        sayl(m->offer, &m->noffer, MIKE, "The Syndicate is stashing product in a harbour warehouse at %s. Take it and hold it for us.", bl[cC].name);
+        codaSt(m, S_GOTO, doorOf(&bl[cC]), "Reach the harbour warehouse", 0, 0, 0, 80);
+        codaSt(m, S_DEFEND, doorOf(&bl[cC]), "Hold the harbour warehouse", 3, 3, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "Cold water, cold product, and a warehouse that's ours until somebody louder shows up.");
+        /* 37 */ m = &ms[37]; strcpy(m->title, "Chandelier"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cA]); m->reward = 9000;
+        sayl(m->offer, &m->noffer, MIKE, "A gallery opening at %s, a very expensive chandelier, and a very cheap set of support beams.", bl[cA].name);
+        sayl(m->offer, &m->noffer, PN, "You want me to drop the chandelier on somebody?");
+        sayl(m->offer, &m->noffer, MIKE, "I want them to remember the night the chandelier fell.");
+        codaSt(m, S_RIG, doorOf(&bl[cA]), "Rig the gallery's support beams", 0, 3, 0, 0);
+        codaSt(m, S_ESCAPE, V(0, 0), "Get out before the lights go", 0, 0, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "The chandelier hit the floor, the guests hit the exits, and the insurance company wrote a very long letter.");
+        /* 38 */ m = &ms[38]; strcpy(m->title, "Rooftop Stakeout"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cD]); m->reward = 9500;
+        sayl(m->offer, &m->noffer, MIKE, "A handoff happens on the roof at %s tonight. I need the people on that roof to stay on that roof.", bl[cD].name);
+        codaSt(m, S_GOTO, doorOf(&bl[cD]), "Get to the rooftop", 0, 0, 0, 80);
+        codaSt(m, S_SURVIVE, doorOf(&bl[cD]), "Hold the rooftop until the handoff", 0, 3, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "Handoff complete. Our side got the money, theirs got a view of the city.");
+        /* 39 */ m = &ms[39]; strcpy(m->title, "Hot Wire"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cB]); m->reward = 9500;
+        sayl(m->offer, &m->noffer, MIKE, "An armoured SUV is crossing the bridge with the Syndicate's payroll in the back. Stop it.");
+        codaSt(m, S_CHASE, doorOf(&bl[cB]), "Force the armoured SUV off the bridge", 0, 60, 0, 60);
+        codaSt(m, S_ESCAPE, V(0, 0), "Lose the cops", 0, 0, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "Payroll for half the Syndicate in one open trunk. They'll be paying us back for a while.");
+        /* 40 */ m = &ms[40]; strcpy(m->title, "The Vale Estate"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cB]); m->reward = 10000;
+        sayl(m->offer, &m->noffer, MIKE, "%s's crew found out we took the payroll. They're coming for the Vale estate's gate tonight.", GRIVAL);
+        sayl(m->offer, &m->noffer, MIKE, "Hold the estate grounds. Once they stop coming, we're done.");
+        codaSt(m, S_GOTO, doorOf(&bl[cB]), "Approach the Vale estate gate", 0, 0, 0, 80);
+        codaSt(m, S_DEFEND, doorOf(&bl[cB]), "Defend the estate grounds", 4, 4, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "The gate held. The grounds are a mess. Nobody up here will say a word about it.");
+        /* 41 */ m = &ms[41]; strcpy(m->title, "Night Shift"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cC]); m->reward = 10000;
+        sayl(m->offer, &m->noffer, MIKE, "The night crew at %s takes the same walk every night. Tonight they'll find us waiting.", bl[cC].name);
+        codaSt(m, S_GOTO, doorOf(&bl[cC]), "Get to the night crew's route", 0, 0, 0, 80);
+        codaSt(m, S_SURVIVE, doorOf(&bl[cC]), "Survive the night crew", 0, 4, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "A long night, and nobody on our side went home in a bag. That's the job.");
+        /* 42 */ m = &ms[42]; strcpy(m->title, "Quiet Money"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cE]); m->reward = 10500;
+        sayl(m->offer, &m->noffer, MIKE, "The Syndicate's vault at %s is in a building where nobody has been allowed to sleep for a week.", bl[cE].name);
+        sayl(m->offer, &m->noffer, PN, "Quiet, then.");
+        sayl(m->offer, &m->noffer, MIKE, "Quiet is the only way we get out of this one.");
+        codaSt(m, S_STEALTH, doorOf(&bl[cE]), "Crack the vault in silence", 4, 0, 0, 70);
+        codaSt(m, S_ESCAPE, V(0, 0), "Get clear before the alarm", 0, 0, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "Not a single shot fired, and the vault door still closes perfectly. Crime's a craft, D.");
+        /* 43 */ m = &ms[43]; strcpy(m->title, "Fire Sale"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cF]); m->reward = 11000;
+        sayl(m->offer, &m->noffer, MIKE, "The Syndicate is moving product out of %s before the insurance clock runs out. We torch it first.", bl[cF].name);
+        codaSt(m, S_GOTO, doorOf(&bl[cF]), "Get to the warehouse", 0, 0, 0, 80);
+        snprintf(t2, 100, "Torch %s", bl[cF].name);
+        codaSt(m, S_TORCH, doorOf(&bl[cF]), t2, 0, 0, cF, 0);
+        codaSt(m, S_ESCAPE, V(0, 0), "Disappear before the fire trucks", 0, 0, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "The warehouse is ash, the product is ash, and the paperwork is the kind of ash nobody can read.");
+        /* 44 */ m = &ms[44]; strcpy(m->title, "Gilded Cage"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cD]); m->reward = 11000;
+        sayl(m->offer, &m->noffer, MIKE, "%s lives behind gold railings at %s. He's the one who ordered the Vale estate hit.", GBOSS, bl[cD].name);
+        sayl(m->offer, &m->noffer, MIKE, "Get him alone. He'll hang around his bodyguards like they're furniture.");
+        snprintf(t2, 100, "Kill %s and his guards", GBOSS);
+        codaSt(m, S_GOTO, doorOf(&bl[cD]), "Get past the gold railings", 0, 0, 0, 80);
+        codaSt(m, S_KILL, doorOf(&bl[cD]), t2, 6, 1, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "%s hit the floor in his own gold cage. I'd call that poetic if I wrote the poetry.", GBOSS);
+        /* 45 */ m = &ms[45]; strcpy(m->title, "Long Shadows"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cA]); m->reward = 11500;
+        sayl(m->offer, &m->noffer, MIKE, "One of the Syndicate's runners is driving his shadow route out past the lake tonight.");
+        codaSt(m, S_GOTO, doorOf(&bl[cA]), "Reach the shadow route", 0, 0, 0, 80);
+        codaSt(m, S_CHASE, doorOf(&bl[cA]), "Run down the Syndicate runner", 0, 60, 0, 60);
+        sayl(m->outro, &m->nout, MIKE, "Long shadows, short memories. He won't be telling anyone where he was going now.");
+        /* 46 */ m = &ms[46]; strcpy(m->title, "Ten Percent"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cB]); m->reward = 12000;
+        sayl(m->offer, &m->noffer, MIKE, "The Syndicate takes ten percent off every shop on the boardwalk. Their collectors meet at %s on Fridays.", bl[cB].name);
+        sayl(m->offer, &m->noffer, MIKE, "Clear the collectors, then plant bugs in the office so we can hear where the money goes.");
+        codaSt(m, S_KILL, doorOf(&bl[cB]), "Clear the Syndicate's collectors", 3, 0, 0, 0);
+        codaSt(m, S_RIG, doorOf(&bl[cE]), "Plant the bugs in the collection office", 0, 2, 0, 0);
+        codaSt(m, S_ESCAPE, V(0, 0), "Lose the cops", 0, 0, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "Ten percent of ten percent. We're on the books now, and so is everybody who paid.");
+        /* 47 */ m = &ms[47]; strcpy(m->title, "The Other Side of the Lake"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cC]); m->reward = 12500;
+        sayl(m->offer, &m->noffer, MIKE, "They're moving the money across the lake on a dock at %s. Keep it from leaving the shore.", bl[cC].name);
+        codaSt(m, S_GOTO, doorOf(&bl[cC]), "Get to the lakeside dock", 0, 0, 0, 80);
+        codaSt(m, S_DEFEND, doorOf(&bl[cC]), "Hold the lakeside dock", 4, 3, 0, 0);
+        codaSt(m, S_CHASE, doorOf(&bl[cC]), "Run down the getaway car", 0, 70, 0, 60);
+        sayl(m->outro, &m->nout, MIKE, "The lake is calm again. Our money's dry, theirs is in the water.");
+        /* 48 */ m = &ms[48]; strcpy(m->title, "Crossfire"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cD]); m->reward = 13000;
+        sayl(m->offer, &m->noffer, MIKE, "%s's last enforcers are coming down the boulevard at %s. Everything from here on is crossfire.", GRIVAL, bl[cD].name);
+        sayl(m->offer, &m->noffer, MIKE, "Hold the street until they run out of bullets, then finish the last of them.");
+        codaSt(m, S_SURVIVE, doorOf(&bl[cD]), "Hold the crossfire", 0, 4, 0, 0);
+        snprintf(t2, 100, "Kill %s's last enforcer", GRIVAL);
+        codaSt(m, S_KILL, doorOf(&bl[cD]), t2, 4, 1, 0, 0);
+        sayl(m->outro, &m->nout, MIKE, "The boulevard is quiet. Somewhere up the hill, somebody is writing a very short apology.");
+        /* 49 */ m = &ms[49]; strcpy(m->title, "Dre's Last Job"); strcpy(m->giver, MIKE); m->gpos = doorOf(&bl[cA]); m->reward = 15000;
+        sayl(m->offer, &m->noffer, MIKE, "This is the last one, D. %s wants to talk to you on the pier at the marina. He wants the whole thing ended there.", GBOSS);
+        sayl(m->offer, &m->noffer, PN, "And you?");
+        sayl(m->offer, &m->noffer, MIKE, "I'll be right next to you. That's the plan.");
+        codaSt(m, S_GOTO, doorOf(&bl[cA]), "Get to the marina pier", 0, 0, 0, 80);
+        snprintf(t2, 100, "Kill %s's man on the pier", GBOSS);
+        codaSt(m, S_KILL, doorOf(&bl[cA]), t2, 5, 1, 0, 0);
+        codaSt(m, S_ESCAPE, V(0, 0), "Get clear", 0, 0, 0, 0);
+        /* no outro: finishing this job ends Dre's story (see finishMission) */
+    }
     (void)t;
 }
 
@@ -477,17 +621,19 @@ static void startStage(void) {
     }
 }
 static void startMission(void) { mstate = 1; stage = 0; clearMissionEnts(); startStage(); }
-/* index of the last story chapter that has data; finishing it ends the story */
-static int storyLast(void) { int last = -1; for (int i = 0; i < NCH; i++) if (ms[i].title[0]) last = i; return last; }
 static void finishMission(void) {
-    Mission *m = &ms[chap]; int pay = (int)floorf(m->reward * rewardMul() + 0.5f); pl.money += pay; sfxUI(SFX_DONE, 1.f);
+    Mission *m = &ms[chap]; int done = chap;
+    /* Dre's last coda job: the job ends with Dre shot dead, not with a payout (see cutscene.c) */
+    if (done == NCH - 1) { clearMissionEnts(); chap = NCH; mstate = 0; deathCutStart(); return; }
+    int pay = (int)floorf(m->reward * rewardMul() + 0.5f); pl.money += pay; sfxUI(SFX_DONE, 1.f);
     if (repPayPct() != 0) pushMsgf("JOB COMPLETE: %s  +$%d  (%+d%% for your reputation)", m->title, pay, repPayPct()); else pushMsgf("JOB COMPLETE: %s  +$%d", m->title, pay);
     addRep(8.f);
-    int done = chap; bool last = (done == storyLast());
+    bool last = (done == STORY_END);
     clearMissionEnts(); chap++; mstate = 0;
-    if (last) chap = NCH;   /* story complete: nothing left to talk to */
-    if (chap != 9 && chap != 10) { if (saveGame()) pushMsg("Progress saved."); } /* chapters 9/10 save once the story choice is made */
-    if (m->nout > 0) openDlg(m->outro, m->nout, last ? 4 : (chap == 9 || chap == 10) ? 5 : 3); else if (last) cutStart();
+    if (last) chap = NCH;   /* Topping Out done: the crossroads decide what happens next */
+    else if (chap != 9 && chap != 10) { if (saveGame()) pushMsg("Progress saved."); } /* chapters 9/10 save once the story choice is made */
+    if (m->nout > 0) openDlg(m->outro, m->nout, last ? 7 : (chap == 9 || chap == 10) ? 5 : 3);
+    else if (last) crossroadsStart();
     if (!last && chap < NCH) pushMsgf("Next: talk to %s at the glowing marker.", ms[chap].giver);
 }
 static void openOffer(void) {

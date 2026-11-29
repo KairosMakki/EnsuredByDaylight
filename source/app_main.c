@@ -44,7 +44,7 @@ int main(void) {
 #ifdef EBD_TEST
             { static int ef = 0; ef++; if (ef == 6) TakeScreenshot("32_end_screen.png"); if (ef == 8) break; }
 #endif
-            if (IsKeyPressed(KEY_C)) { st = ST_PLAY; modal = MO_NONE; }
+            if (!finalDeath && IsKeyPressed(KEY_C)) { st = ST_PLAY; modal = MO_NONE; }
             if (IsKeyPressed(KEY_ENTER)) startGame(titleSeed);
             BeginDrawing(); drawEnd(); EndDrawing(); continue;
         }

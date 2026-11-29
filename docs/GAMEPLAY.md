@@ -130,3 +130,21 @@ A day/night cycle (`gtime` in `entities.c`) affects lighting
 (`drawDark()` in `gameflow.c`) and enemy/ambient behaviour; weather
 (clear/rain/fog, `wx` in `cutscene.c`) is purely visual/atmospheric
 (`drawWeather`).
+
+## Endings and Little Getos
+
+Chapter 30, **Topping Out**, is the last story chapter in Tigrisidas. After its
+payout the game checks your cash (`crossroadsStart()` in `cutscene.c`):
+
+- **Under $25,000** (`LUXURY_COST` in `header.h`): Dre is stuck in Tigrisidas.
+  The stuck ending plays with the usual after-cutscene options.
+- **$25,000 or more**: you choose to stay in Tigrisidas (the aftermath-of-staying
+  ending) or head north to Little Getos.
+
+Little Getos is a separate, busier city with its own seed (`travelGetos()`). Your
+cash, arsenal, reputation and progress carry over. On arrival you choose:
+
+- **Get out of crime**: the game ends with the usual after-cutscene options.
+- **Stay in crime**: 20 coda chapters (31-50) with Mike Zillmann. The last one,
+  "Dre's Last Job", ends with a scripted scene where Dre is shot and dies
+  (`deathCutStart()`). That deletes the save and leaves only a restart option.

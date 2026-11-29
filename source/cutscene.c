@@ -18,6 +18,7 @@
    weather state), player.c (wheelOn/wheelPick for the wheel). */
 static char cutL[64][240]; static int cutType[64], cutN = 0;
 static float cutY = 0, cutH = 0, cutClock = 0; static bool cutDone = false; static int cutSel = 0;
+static bool cutDeath = false, shotFired = false;   /* the scripted death of Dre (Little Getos) */
 static void cutAdd(int type, const char *fmt, ...) {
     if (cutN >= 64) return;
     va_list a; va_start(a, fmt); vsnprintf(cutL[cutN], 240, fmt, a); va_end(a);
@@ -29,6 +30,10 @@ static void cutStart(void) {
     const char *endT = fKeep ? (fPress ? "THE TRUTH GOES PUBLIC" : "QUIET DEAL") : (fPress ? "ASHES AND HEADLINES" : "SCORCHED EARTH");
     const char *endD = fKeep ? (fPress ? "The ledger is on the front page. Daylight's name is on the wrong side of the paper." : "Lt. Hale locks the copy in a safe. Nobody prosecutes a man who signs his own check.")
                              : (fPress ? "The ledger burned, but the witness talked. The story is true, and nobody can prove it." : "Every page is gone. The fires stop, the sirens stop, and Daylight writes a new policy.");
+    const char *endTitle = endT, *endDesc = endD; int ek = endKind; endKind = 0;
+    if (ek == 1) { endTitle = "STUCK IN TIGRISIDAS"; endDesc = "Dre never had the $25,000 to leave. Tigrisidas kept the money, the name and every street Dre still walks."; }
+    if (ek == 2) { endTitle = "THE AFTERMATH OF STAYING"; endDesc = "Dre chose the city that made the name. The fires cooled, Daylight rebuilt its billboards, and Dre never left the same streets."; }
+    if (ek == 3) { endTitle = "CLEAN HANDS"; endDesc = "Dre walked out of the crime for good. Little Getos never learned what its view cost."; }
     cutAdd(1, "ENSURED BY DAYLIGHT");
     cutAdd(0, "");
     cutAdd(2, "EPILOGUE");
@@ -43,8 +48,8 @@ static void cutStart(void) {
     cutAdd(3, "Lt. Hale kept his badge and his quiet. The city never asked him to explain the patrols that looked away.");
     cutAdd(3, "Mags Kell kept the trucks running. She never did get that insurance she was owed.");
     cutAdd(0, "");
-    cutAdd(5, "%s", endT);
-    cutAdd(3, "%s", endD);
+    cutAdd(5, "%s", endTitle);
+    cutAdd(3, "%s", endDesc);
     cutAdd(0, "");
     cutAdd(2, "THE RECORD");
     cutAdd(4, "Cash: $%d", pl.money);
@@ -75,6 +80,11 @@ static void cutChoose(int c) {
 }
 static void cutUpdate(float dt) {
     cutClock += dt;
+    if (cutDeath) {   /* the death scene plays out, then the restart-only screen */
+        if (cutClock > 1.5f && (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))) cutClock = 14.f;
+        if (cutClock > 14.f) { cutDeath = false; cutMode = false; finalDeath = true; st = ST_END; }
+        return;
+    }
     if (!cutDone) {
         if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)) cutY = -cutH - 1;   /* skip to the menu */
         else cutY -= (IsKeyDown(KEY_ENTER) || IsKeyDown(KEY_SPACE) ? 180.f : 48.f) * dt;
@@ -85,10 +95,205 @@ static void cutUpdate(float dt) {
     if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_LEFT)) cutSel = (cutSel + 3) % 4;
     if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_E) || IsKeyPressed(KEY_SPACE)) cutChoose(cutSel);
 }
-static void cutDraw(void) {
-    int W_ = GetScreenWidth(), H_ = GetScreenHeight();
+/* ---- Little Getos: the crossroads, the trip north, and the death of Dre ---- */
+/* after Topping Out: not enough cash is the stuck ending; enough cash gives the stay / go north choice */
+static void crossroadsStart(void) {
+    if (pl.money < LUXURY_COST) { endKind = 1; cutStart(); return; }
+    crossOn = 1; modal = MO_CHOICE; pushMsgf("Cash on hand: $%d. The road north is open.", pl.money);
+}
+/* drive north: a new, busier city with its own seed, keeping cash, arsenal, reputation and progress */
+static void travelGetos(void) {
+    int money = pl.money, medkits = pl.medkits, kills = pl.kills, st0 = stash; float reputation = rep;
+    int f1 = fKeep, f2 = fPress, f3 = kDone, f4 = pDone;
+    bool own[NW]; int ammo[NW]; for (int k = 0; k < NW; k++) { own[k] = pl.own[k]; ammo[k] = pl.ammo[k]; }
+    pendingGetos = true;
+    startGame(worldSeed * 2654435761u ^ 0x47455453u);
+    pl.money = money; pl.medkits = medkits; pl.kills = kills; rep = reputation; repTierLast = repTierOf(rep); stash = st0;
+    fKeep = f1; fPress = f2; kDone = f3; pDone = f4;
+    for (int k = 0; k < NW; k++) { pl.own[k] = own[k]; pl.ammo[k] = ammo[k]; }
+    chap = CODA0; mstate = 0; stage = 0;
+    char b[8][240]; int n = 0;
+    sayl(b, &n, "Narrator", "Little Getos sits on the north shore: glass towers, private marinas, and money that never has to raise its voice.");
+    sayl(b, &n, "Narrator", "%s grew up on the wrong side of Tigrisidas, the kid who learned to read a policy the way other kids read street signs.", PN);
+    sayl(b, &n, "Narrator", "Every claim %s ever handled came back to one question: who gets to keep what the city lost? Up here, the answer is always the richest man in the room.", PN);
+    sayl(b, &n, "Narrator", "A man in a linen jacket waits at the marina. He says his name is Mike Zillmann, and he knows exactly who you are.");
+    sayl(b, &n, MIKE, "Tigrisidas let you walk away from the fire. Up here there's nobody left to walk away from. Go clean, or come work with me.");
+    openDlg(b, n, 8);
+    if (saveGame()) pushMsg("Progress saved.");
+}
+/* the death scene: dark street, a shot from the rooftop, Dre falls, Mike's last words, then black */
+static void deathCutStart(void) {
+    cutDeath = true; shotFired = false; cutClock = 0; cutN = 0; cutMode = true; st = ST_CUT; modal = MO_NONE;
+    remove(savePath);   /* the run is over for good: no Continue */
+}
+/* ---- shared look and scenery: the death scene, the endings and the final card ----
+   Dre is drawn from the customiser look the player picked (app.* in render.c), so skin,
+   hair, top and jacket match what the player chose. Mike wears a suit. */
+static Vector2 rotL(float x, float y, float th) { float c = cosf(th), s = sinf(th); return V(x * c - y * s, x * s + y * c); }
+typedef struct { Color top, jac, skin, pants, hair; int style; bool suit; } Look;
+static Look dreLook(void) {
+    Look L = { APP_TOP[app.top], app.jacket > 0 ? APP_JACKET[app.jacket] : (Color){ 0, 0, 0, 0 }, APP_SKIN[app.skin],
+               (Color){ 34, 36, 46, 255 }, (Color){ 20, 16, 14, 255 }, app.hair, false };
+    return L;
+}
+static Look mikeLook(void) {
+    Look L = { (Color){ 34, 40, 66, 255 }, (Color){ 0, 0, 0, 0 }, APP_SKIN[2], (Color){ 26, 28, 36, 255 }, (Color){ 52, 40, 32, 255 }, 0, true };
+    return L;
+}
+/* a standing (or toppled, fall 0..1) person with feet at 'feet', scaled by k (1 unit = 1 px at k=1) */
+static void drawHuman(Vector2 feet, float k, float fall, Look L) {
+    float th = fall * (PI_F / 2.f), deg = th * RAD2DEG;
+    Color body = L.jac.a > 0 ? L.jac : L.top, dark = shade(body, -45);
+    DrawEllipse((int)feet.x + (int)(12 * k * fall), (int)feet.y + 2, 20 * k * (0.5f + fall), 5 * k, (Color){ 0, 0, 0, 120 });
+#define PT(xo, yo, w, h, col) do { Vector2 P_ = vadd(feet, rotL((xo) * k, (yo) * k, th)); DrawRectanglePro((Rectangle){ P_.x, P_.y, (w) * k, (h) * k }, V((w) * k * .5f, (h) * k), deg, col); } while (0)
+#define HP(xo, yo) vadd(feet, rotL((xo) * k, (yo) * k, th))
+    PT(-3.5f, 0, 6.5f, 34, L.pants);            /* legs */
+    PT( 3.5f, 0, 6.5f, 34, L.pants);
+    PT(-13, -36, 6.5f, 30, body);               /* arms */
+    PT( 13, -36, 6.5f, 30, body);
+    PT(0, -34, 22, 38, body);                   /* torso */
+    PT(7, -34, 7, 38, dark);                    /* shaded side */
+    Color shirt = { 235, 235, 240, 255 };
+    if (L.suit) PT(0, -34, 5, 36, shirt);       /* white shirt strip */
+    DrawCircleV(HP(-13, -6), 3.4f * k, L.skin); /* hands */
+    DrawCircleV(HP( 13, -6), 3.4f * k, L.skin);
+    Vector2 hc = HP(0, -83);
+    /* hair first, then the face on top of it */
+    if (L.style == 1) DrawCircleV(HP(0, -88), 19 * k, L.hair);                       /* afro */
+    else if (L.style == 0 || L.style == 2) DrawCircleV(HP(0, -85), 12 * k, L.hair);  /* short / cornrows cap */
+    DrawCircleV(hc, 10.5f * k, L.skin);
+    if (L.style == 2) for (int c = -1; c <= 1; c++) DrawLineEx(HP(c * 4, -95), HP(c * 4, -86), 1.5f * k, (Color){ 60, 50, 45, 255 });
+    if (!L.suit || fall < .5f) { DrawCircleV(HP(-3.6f, -84), 1.2f * k, (Color){ 30, 22, 18, 255 }); DrawCircleV(HP(3.6f, -84), 1.2f * k, (Color){ 30, 22, 18, 255 }); }
+    if (L.suit && fall < .5f) DrawLineEx(HP(-3, -76), HP(3, -76), 1.2f * k, (Color){ 120, 70, 60, 255 });
+#undef PT
+#undef HP
+}
+/* a night skyline with lit windows, a few neon signs and a slow flicker; sx/sy shift it (camera shake) */
+static void skyline(int W, int H, float t, float sx, float sy, float horizon) {
+    DrawCircleV(V(W * .82f + sx * .2f, H * .14f + sy * .2f), H * .07f, (Color){ 40, 44, 66, 120 });   /* moon glow */
+    DrawCircleV(V(W * .82f + sx * .2f, H * .14f + sy * .2f), H * .045f, (Color){ 228, 226, 214, 255 });
+    for (int i = 0; i < 40; i++) {
+        float bw = W / 40.f * (0.9f + (hsh(i, 1, 5) % 40) / 100.f);
+        float bx = i * (W / 40.f) - 8 + sx, hh = H * (0.10f + (hsh(i, 2, 5) % 100) / 100.f * 0.30f);
+        float top = horizon - hh + sy;
+        Color bc = { (unsigned char)(12 + hsh(i, 3, 5) % 10), (unsigned char)(14 + hsh(i, 4, 5) % 10), (unsigned char)(28 + hsh(i, 5, 5) % 14), 255 };
+        DrawRectangle((int)bx, (int)top, (int)bw + 1, (int)(hh + 4), bc);
+        for (int wy = (int)top + 10; wy < horizon - 10; wy += 12)
+            for (int wx = (int)bx + 5; wx < bx + bw - 6; wx += 9) {
+                uint32_t h = hsh(wx, wy, 9);
+                if (h % 3 != 0) continue;
+                if (h % 7 == 0 && sinf(t * 5.f + (float)(h & 255)) > .2f) continue;   /* a light that flickers off */
+                DrawRectangle(wx, wy, 4, 6, (Color){ 255, (unsigned char)(196 + h % 40), (unsigned char)(110 + h % 50), (unsigned char)(150 + h % 80) });
+            }
+        if (hsh(i, 6, 5) % 9 == 0) {                                          /* neon sign */
+            Color nc = (hsh(i, 7, 5) % 2) ? (Color){ 255, 60, 170, 255 } : (Color){ 60, 230, 255, 255 };
+            DrawRectangle((int)(bx + bw * .15f), (int)(top + 14), (int)(bw * .7f), 4, nc);
+            DrawRectangle((int)(bx + bw * .15f) - 2, (int)(top + 12), (int)(bw * .7f) + 4, 8, ColorAlpha(nc, .15f));
+        }
+    }
+}
+/* rain streaks; the whole frame is slanted and deterministic in t */
+static void rain(int W, int H, float t, int alpha) {
+    for (int i = 0; i < 140; i++) {
+        float x = fmodf(i * 53.7f - t * 110.f + W * 4.f, (float)W), y = fmodf(i * 31.1f + t * 760.f, (float)H);
+        DrawLineEx(V(x, y), V(x - 6, y + 15), 1.2f, (Color){ 170, 190, 230, (unsigned char)alpha });
+    }
+}
+/* water between the skyline and the pier, with reflected light streaks and a wooden deck */
+static void marina(int W, int H, float t, float horizon, float deck) {
+    DrawRectangleGradientV(0, (int)horizon, W, (int)(deck - horizon), (Color){ 12, 18, 36, 255 }, (Color){ 6, 8, 18, 255 });
+    for (int i = 0; i < 16; i++) {
+        float x = (float)((hsh(i, 8, 3) % (uint32_t)W)), w = 3 + (hsh(i, 9, 3) % 6);
+        float ripple = sinf(t * 2.f + i) * 2.f;
+        DrawRectangle((int)x, (int)(horizon + 8 + ripple), (int)w, 26, (Color){ 230, 190, 120, 40 });
+    }
+    DrawRectangle(0, (int)deck, W, H - (int)deck, (Color){ 62, 52, 44, 255 });
+    for (int y = (int)deck + 16; y < H; y += 18) DrawRectangle(0, y, W, 2, (Color){ 34, 28, 24, 255 });
+    DrawRectangle(0, (int)deck, W, 3, (Color){ 90, 80, 72, 255 });
+}
+/* letterbox bars and a subtitle line with a speaker name */
+static void sub(int W, int H, const char *who, const char *line, float t, float t0, float t1) {
+    if (t < t0 || t > t1) return;
+    float a = clampf(fminf((t - t0) / .35f, (t1 - t) / .35f), 0, 1);
+    char buf[260]; if (who && who[0]) snprintf(buf, sizeof buf, "%s:  %s", who, line); else snprintf(buf, sizeof buf, "%s", line);
+    int fs = H / 26; int tw = MeasureText(buf, fs);
+    DrawText(buf, W / 2 - tw / 2 + 2, (int)(H * .9f) + 2, fs, (Color){ 0, 0, 0, (unsigned char)(220 * a) });
+    DrawText(buf, W / 2 - tw / 2, (int)(H * .9f), fs, (Color){ 240, 236, 226, (unsigned char)(255 * a) });
+}
+static void letterbox(int W, int H) { DrawRectangle(0, 0, W, (int)(H * .1f), BLACK); DrawRectangle(0, (int)(H * .9f) - 6, W, H, BLACK); }
+/* the scripted death: a rooftop shot on the marina pier, a toppling Dre in his own look, then black */
+static void deathDraw(void) {
+    int W = GetScreenWidth(), H = GetScreenHeight(); float t = cutClock;
     ClearBackground(BLACK);
-    DrawCircleGradientV(V(W_ / 2.f, H_ / 2.f), H_ * 0.7f, (Color){ 34, 24, 14, 255 }, (Color){ 0, 0, 0, 255 });
+    float shakeAmp = (t > 2.9f) ? 9.f * clampf(1.f - (t - 2.9f) / .7f, 0, 1) : 0.f;
+    float sx = sinf(t * 61.f) * shakeAmp, sy = cosf(t * 47.f) * shakeAmp * .6f;
+    float horizon = H * .56f, deck = H * .74f, k = H / 720.f * 1.5f;
+    skyline(W, H, t, sx, sy, horizon);
+    marina(W, H, t, horizon, deck);
+    rain(W, H, t, 70);
+    Vector2 dreF = V(W * .44f + sx, deck + sy), mikeF = V(W * .62f + sx, deck + sy);
+    float fall = clampf((t - 3.0f) / .9f, 0, 1); fall = fall * fall * (3 - 2 * fall);   /* ease into the fall */
+    /* blood spreads under Dre from the shot */
+    float bg = clampf((t - 3.1f) / 2.2f, 0, 1);
+    drawHuman(mikeF, k, 0, mikeLook());
+    drawHuman(dreF, k, fall, dreLook());
+    /* blood spreads on the deck under and around Dre, drawn over him so it reads */
+    if (bg > 0) {
+        DrawEllipse((int)(dreF.x + 30 * k * fall), (int)(deck + 5), 10 + 80 * bg * k, 4 + 7 * bg, (Color){ 120, 8, 16, 235 });
+        DrawEllipse((int)(dreF.x + 30 * k * fall), (int)(deck + 4), 5 + 40 * bg * k, 2 + 3 * bg, (Color){ 190, 24, 34, 255 });
+    }
+    /* Mike's gun arm and the shot: muzzle flash at his hand, a tracer to Dre's chest */
+    if (t > 2.35f && t < 3.2f) {
+        Vector2 hand = vadd(mikeF, rotL(-13 * k, -40 * k, 0));
+        Vector2 chest = vadd(dreF, rotL(0, -54 * k * (1 - fall), fall * (PI_F / 2.f)));
+        DrawLineEx(hand, V(chest.x, chest.y), 1.6f, (Color){ 200, 200, 210, 200 });
+        if (t >= 2.9f) {
+            float f = clampf(1 - (t - 2.9f) / .3f, 0, 1);
+            DrawCircleV(hand, 22 * k * f + 4, ColorAlpha((Color){ 255, 220, 120, 255 }, f));
+            DrawCircleV(hand, 9 * k * f + 2, (Color){ 255, 255, 240, 255 });
+        }
+    }
+    if (t > 2.9f && t < 3.25f) DrawRectangle(0, 0, W, H, (Color){ 255, 255, 255, (unsigned char)(200 * (1 - (t - 2.9f) / .35f)) });
+    letterbox(W, H);
+    if (!shotFired && t >= 2.9f) { shotFired = true; sfxUI(SFX_SHOTGUN, 1.f); }
+    sub(W, H, "", "Last job. Marina pier, two in the morning.", t, .5f, 2.6f);
+    sub(W, H, "Mike", "Stay with me, D. Look at me.", t, 5.0f, 8.2f);
+    sub(W, H, "", "Dre.", t, 3.7f, 5.0f);
+    sub(W, H, "", "The city kept its lights on.", t, 8.5f, 10.6f);
+    if (t < .8f) DrawRectangle(0, 0, W, H, (Color){ 0, 0, 0, (unsigned char)(255 * (1 - t / .8f)) });   /* fade in */
+    if (t > 10.8f) DrawRectangle(0, 0, W, H, (Color){ 0, 0, 0, (unsigned char)(255 * clampf((t - 10.8f) / 2.2f, 0, 1)) });
+}
+/* the final card: the pier after the shot, a restart and nothing else */
+static void finalCard(int W, int H) {
+    float t = (float)GetTime();
+    ClearBackground(BLACK);
+    float horizon = H * .56f, deck = H * .74f, k = H / 720.f * 1.5f;
+    skyline(W, H, t, 0, 0, horizon);
+    marina(W, H, t, horizon, deck);
+    rain(W, H, t, 60);
+    drawHuman(V(W * .44f, deck), k, 1.f, dreLook());
+    DrawEllipse((int)(W * .44f + 30 * k), (int)(deck + 4), 78 * k, 9, (Color){ 120, 8, 16, 230 });
+    DrawRectangle(0, 0, W, H, (Color){ 0, 0, 0, 140 });
+    DrawRectangleGradientV(0, H / 2 - 140, W, 280, (Color){ 0, 0, 0, 0 }, (Color){ 0, 0, 0, 200 });
+    const char *l1 = "DRE IS GONE"; int f1 = H / 9;
+    DrawText(l1, W / 2 - MeasureText(l1, f1) / 2 + 3, H / 2 - f1 / 2 + 3, f1, (Color){ 60, 0, 0, 255 });
+    DrawText(l1, W / 2 - MeasureText(l1, f1) / 2, H / 2 - f1 / 2, f1, (Color){ 210, 40, 45, 255 });
+    const char *l2 = "The story of Dre ends in Little Getos.";
+    DrawText(l2, W / 2 - MeasureText(l2, H / 32) / 2, H / 2 + f1 / 2 + 10, H / 32, (Color){ 210, 210, 220, 255 });
+    unsigned char pulse = (unsigned char)(150 + 100 * (0.5f + 0.5f * sinf(t * 3.f)));
+    const char *l3 = "[ENTER] restart";
+    DrawText(l3, W / 2 - MeasureText(l3, H / 30) / 2, H / 2 + f1 / 2 + 60, H / 30, (Color){ 255, 220, 120, pulse });
+}
+static void cutDraw(void) {
+    if (cutDeath) { deathDraw(); return; }
+    int W_ = GetScreenWidth(), H_ = GetScreenHeight(), k = 0; (void)k;
+    ClearBackground(BLACK);
+    skyline(W_, H_, (float)GetTime(), 0, 0, H_ * .6f);
+    rain(W_, H_, (float)GetTime(), 45);
+    DrawRectangle(0, 0, W_, H_, (Color){ 0, 0, 0, 120 });
+    DrawCircleGradientV(V(W_ / 2.f, H_ / 2.f), H_ * 0.7f, (Color){ 34, 24, 14, 90 }, (Color){ 0, 0, 0, 0 });
+    /* Dre, in his own look, at the bottom left of the ending */
+    drawHuman(V(W_ * .08f, H_ - 30), H_ / 720.f * 1.3f, 0, dreLook());
     float y = cutY, total = 0;
     for (int i = 0; i < cutN; i++) {
         float h = 0; int fs = 20; Color col = (Color){ 220, 220, 230, 255 };
@@ -101,8 +306,10 @@ static void cutDraw(void) {
         default: { int lines = wrapRun(cutL[i], W_ / 2 - 380, 0, 760, 20, WHITE, false); h = lines * 24 + 18;
                    if (y > -200 && y < H_ + 200) wrapRun(cutL[i], W_ / 2 - 380, (int)y, 760, 20, col, true); } break;
         }
-        if (cutType[i] != 3 && cutType[i] != 0 && y > -200 && y < H_ + 200)
+        if (cutType[i] != 3 && cutType[i] != 0 && y > -200 && y < H_ + 200) {   /* headings only: paragraphs are wrapped above */
+            DrawText(cutL[i], W_ / 2 - MeasureText(cutL[i], fs) / 2 + 2, (int)y + 2, fs, (Color){ 0, 0, 0, 200 });
             DrawText(cutL[i], W_ / 2 - MeasureText(cutL[i], fs) / 2, (int)y, fs, col);
+        }
         y += h; total += h;
     }
     cutH = total;
@@ -120,7 +327,9 @@ static void cutDraw(void) {
 }
 
 static void drawEnd(void) {
-    int W_ = GetScreenWidth(), H_ = GetScreenHeight(); ClearBackground((Color){ 255, 190, 90, 255 });
+    int W_ = GetScreenWidth(), H_ = GetScreenHeight();
+    if (finalDeath) { finalCard(W_, H_); return; }
+    ClearBackground((Color){ 255, 190, 90, 255 });
     DrawCircleGradientV(V(W_ / 2.f, H_ / 2.f), H_ * .8f, (Color){ 255, 255, 220, 255 }, (Color){ 255, 190, 90, 255 });
     const char *l1 = fKeep ? (fPress ? "THE TRUTH GOES PUBLIC" : "QUIET DEAL") : (fPress ? "ASHES AND HEADLINES" : "SCORCHED EARTH");
     const char *ld = fKeep ? (fPress ? "The ledger is on the front page. Daylight's name is on the wrong side of the paper." : "Lt. Hale locks the copy in a safe. Nobody prosecutes a man who signs his own check.") : (fPress ? "The ledger burned, but the witness talked. The story is true, and nobody can prove it." : "Every page is gone. The fires stop, the sirens stop, and Daylight writes a new policy.");

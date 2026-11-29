@@ -48,7 +48,10 @@ static inline void DrawCircleGradientV(Vector2 center, float radius, Color inner
 #define MAXPK 90         /* max simultaneous ground pickups */
 #define MAXFZ 40         /* max simultaneous fire zones */
 #define NW 7             /* number of weapons, see entities.c's W[NW] */
-#define NCH 36           /* number of story chapters, see missions.c */
+#define NCH 50           /* total chapters: 30 story + 20 Little Getos coda, see missions.c */
+#define STORY_END 29     /* index of "Topping Out", the last story chapter */
+#define CODA0 30         /* first Little Getos coda chapter (Mike Zillmann) */
+#define LUXURY_COST 25000 /* cash needed to leave Tigrisidas for Little Getos */
 #define NSJ 6            /* number of side jobs, see heist_state.c */
 #define IW 44            /* interior grid width/height, in tiles */
 #define IH 32
@@ -72,6 +75,10 @@ enum { ST_TITLE, ST_PLAY, ST_END, ST_CUT };
 static void cutStart(void); /* defined in cutscene.c; forward-declared here
                                 because gameflow.c's dialogue handler calls
                                 it to kick off the ending cutscene. */
+/* Ending/crossroads flow, defined in cutscene.c and missions.c (see the Topping Out ending). */
+static void deathCutStart(void);  /* Dre is shot on the last coda job: scripted death, then restart-only screen */
+static void crossroadsStart(void);/* after Topping Out: broke -> stuck ending; enough cash -> stay or go north */
+static void travelGetos(void);    /* drive north to Little Getos and open the coda arrival */
 /* ---- active modal/overlay screen (heist_render.c's drawModal) ------ */
 enum { MO_NONE, MO_DLG, MO_SHOP, MO_PAUSE, MO_MAP, MO_PHONE, MO_CHOICE, MO_HOUSE, MO_CHEAT, MO_PROPERTY };
 /* ---- mission stage types (missions.c's Stage.type / startStage) ----
