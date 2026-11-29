@@ -37,6 +37,15 @@
    "ebd_logo" (see the "large_image" field below). Nothing here breaks
    if that's never done -- Discord just shows the text with no artwork. */
 #ifdef _WIN32
+/* raylib.h (pulled in by header.h, included before this file) already
+   defines its own Rectangle/CloseWindow/ShowCursor/etc. A plain
+   <windows.h> drags in wingdi.h/winuser.h, whose same-named declarations
+   clash with those -- so keep windows.h down to just the kernel32 file/
+   pipe/process calls we actually use and nothing from GDI or USER32. */
+#define WIN32_LEAN_AND_MEAN
+#define NOGDI
+#define NOUSER
+#define NOMINMAX
 #include <windows.h>
 #else
 #include <sys/types.h>
