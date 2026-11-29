@@ -26,6 +26,7 @@ fixed order:
 #include "gameflow.c"
 #include "cutscene.c"
 #include "test.c"
+#include "discord_rpc.c"
 #include "app_main.c"
 ```
 
@@ -134,6 +135,10 @@ entities.c  (uses header.h, world.c's Building; defines the shared pools)
       cutscene.c  (uses audio.c, entities.c, player.c)
          |
       test.c  (EBD_TEST only; exercises entities.c/missions.c/etc.)
+         |
+      discord_rpc.c  (reads entities.c/missions.c/heist_state.c state
+                        to post a Discord Rich Presence status; read-only
+                        and optional, never affects gameplay)
          |
       app_main.c  (the raylib window/event loop)
 ```

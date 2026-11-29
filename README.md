@@ -30,6 +30,10 @@ noise.
 - A built-in automated test harness (`-DEBD_TEST`) that drives a scripted
   tour through the game, asserts on core gameplay logic, and captures
   reference screenshots — useful for regression testing and headless CI.
+- Discord Rich Presence: a dependency-free status that updates live as
+  you play — the title screen, your current chapter and objective, a
+  heist phase, a side job, or your wanted level — with no library and no
+  network access, just a local connection to a running Discord client.
 
 ## Project layout
 
@@ -61,6 +65,7 @@ noise.
     ├── gameflow.c        <- top-level game state, title screen, cheat menu
     ├── cutscene.c        <- ending cutscene, weapon wheel UI, weather fx
     ├── test.c            <- automated test harness (`-DEBD_TEST` only)
+    ├── discord_rpc.c     <- Discord Rich Presence status (IPC client)
     └── app_main.c        <- `main()` and the top-level frame loop
 ```
 

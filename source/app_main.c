@@ -12,10 +12,11 @@ int main(void) {
     InitWindow(1280, 720, "Ensured by Daylight"); SetExitKey(KEY_NULL); SetTargetFPS(60);
     snprintf(savePath, sizeof savePath, "%sebd_save.dat", GetApplicationDirectory());
     InitAudioDevice(); audioInit();
+    discordInit();
     cam.zoom = 1;
     while (!WindowShouldClose()) {
         float dt = GetFrameTime(); if (dt > 0.05f) dt = 0.05f;
-        audioFrame(dt);
+        audioFrame(dt); discordTick(dt);
         if (st == ST_TITLE) {
             { static int chk = 0; if (chk-- <= 0) { chk = 45; SaveData sd; titleSaveChap = readSave(&sd) ? sd.chap : -1; } }
 #ifdef EBD_TEST
@@ -56,5 +57,5 @@ int main(void) {
         drawDark(); drawPost(); drawWeather(); drawHUD(); drawHeistHUD(); drawWheel(); drawModal();
         EndDrawing();
     }
-    audioShutdown(); CloseAudioDevice(); CloseWindow(); return 0;
+    discordShutdown(); audioShutdown(); CloseAudioDevice(); CloseWindow(); return 0;
 }

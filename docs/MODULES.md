@@ -185,12 +185,26 @@ entire game by frame number, forcing states (weather, time of day,
 reputation, wanted level) and capturing the numbered reference
 screenshots. Not part of normal release builds.
 
+## `discord_rpc.c`
+
+A hand-rolled, dependency-free client for Discord's local Rich Presence
+IPC protocol (Unix domain socket on Linux/macOS, a named pipe on
+Windows — no library, no network access). `discordInit()`/
+`discordShutdown()` open and close the connection; `discordTick(dt)`
+runs once a frame, reads the current game state (title screen, story
+chapter/stage, heist phase, side job, wanted level, pause/shop/map/phone
+modal) and pushes an updated status to Discord whenever it changes,
+throttled so updates aren't spammed. Entirely read-only and optional —
+if Discord isn't running, or isn't installed, every call is a no-op and
+the game behaves exactly the same.
+
 ## `app_main.c`
 
 `main()` and the top-level frame loop: raylib window/audio lifecycle, the
 state machine for the four top-level screens (title / cutscene / playing
-/ end), and (under `-DEBD_TEST`) the title-screen auto-advance plus the
-per-frame call into `test.c`'s `testStep()`.
+/ end), the per-frame call into `discord_rpc.c`'s `discordTick()`, and
+(under `-DEBD_TEST`) the title-screen auto-advance plus the per-frame
+call into `test.c`'s `testStep()`.
 
 ## `main.c`
 

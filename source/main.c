@@ -26,4 +26,5 @@
 #include "gameflow.c"
 #include "cutscene.c"
 #include "test.c"
+#include "discord_rpc.c"
 #include "app_main.c"
